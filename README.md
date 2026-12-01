@@ -12,6 +12,8 @@ Theo dõi tài sản ròng (NAV), lãi/lỗ, cổ tức và hiệu suất so v�
 - **Trang web**: tổng quan, điểm nhanh tự rút ra, danh mục (sắp xếp được), biểu đồ, lịch sử giao dịch, giao diện sáng/tối, nút ẩn số tiền, hiển thị dạng thẻ trên điện thoại.
 - Ô **kiểm tra dữ liệu** báo khi sao kê thiếu/sai.
 
+> **Dùng Claude Code?** Xem [hướng dẫn triển khai từng bước kèm câu lệnh mẫu](docs/HUONG-DAN-TRIEN-KHAI.md). Claude Code tự đọc [CLAUDE.md](CLAUDE.md) để hiểu hệ thống và giúp bạn chỉnh theo sao kê công ty chứng khoán của bạn.
+
 ## Cài đặt (khoảng 10 phút)
 
 1. **Tạo bản sao Sheet mẫu**: mở [Google Sheet mẫu](https://docs.google.com/spreadsheets/d/1kDik4CSwchRCxCwXNOWdJyblwYcdhPxNkAr8ooQf6Ek/copy) → *Tạo bản sao*. Script đi kèm theo bản sao (trong Apps Script của bản sao, 3 tệp `Config.gs`, `Ma.gs`, `Web.gs` của repo này được gộp trong tệp `Code.gs`).

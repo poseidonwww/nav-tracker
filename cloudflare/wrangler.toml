@@ -1,0 +1,6 @@
+# Cloudflare Worker phục vụ trang web NAV ở https://<name>.<tài-khoản>.workers.dev
+# Triển khai:  cd cloudflare && npx wrangler login && npx wrangler deploy
+# Trước đó: sửa hằng số GAS trong worker.js thành URL Ứng dụng web (/exec) của bạn.
+name = "nav"
+main = "worker.js"
+compatibility_date = "2026-11-01"
