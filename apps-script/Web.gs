@@ -1,0 +1,167 @@
+// ===================== WEB THEO DÕI NAV =====================
+// Ứng dụng web:  <URL triển khai>            -> link chia sẻ (chỉ hiện %)
+//                <URL triển khai>?k=<khoá>   -> link riêng (hiện cả số tiền); khoá xem ở menu 📈 NAV → Xem link web
+//                <URL triển khai>?format=page -> HTML dạng văn bản cho Cloudflare Worker (cloudflare/worker.js)
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const owner = p.k === ownerKey_();
+  const html = trangWeb(owner);
+  if (p.format === 'page') {
+    // Cloudflare Worker lấy dạng văn bản rồi trả về text/html
+    return ContentService.createTextOutput(html).setMimeType(ContentService.MimeType.TEXT);
+  }
+  return HtmlService.createHtmlOutput(html)
+    .setTitle('Hành trình chứng khoán — NAV')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function trangWeb(owner) {
+  const data = layDuLieuWeb(owner || publicMoney_(), owner);
+  const json = JSON.stringify(data).replace(/</g, '\\x3c'); // an toàn khi nằm trong <script>
+  const tpl = HtmlService.createHtmlOutputFromFile('index').getContent();
+  return tpl.replace('</head>', () => '<script>window.__NAV__ = ' + json + ';</script>\n</head>');
+}
+
+// VN-Index phiên gần nhất (kể cả đang giao dịch) từ VNDirect, lưu đệm 5 phút: { d: 'yyyy-MM-dd', c: điểm, prev: điểm phiên trước }
+function vnIndexNow() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('vni');
+  if (hit) return JSON.parse(hit);
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const r = UrlFetchApp.fetch('https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=VNINDEX&from=' + (now - 15 * 86400) + '&to=' + now,
+      { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const j = JSON.parse(r.getContentText());
+    const n = (j.t || []).length;
+    if (n < 2) return null;
+    const out = { d: Utilities.formatDate(new Date(j.t[n - 1] * 1000), 'UTC', 'yyyy-MM-dd'), c: j.c[n - 1], prev: j.c[n - 2] };
+    cache.put('vni', JSON.stringify(out), 300);
+    return out;
+  } catch (e) { return null; }
+}
+
+function layDuLieuWeb(showMoney, owner) {
+  const TZ = 'Asia/Ho_Chi_Minh';
+  const ss = ss_();
+  const iso = d => (d instanceof Date) ? Utilities.formatDate(d, TZ, 'yyyy-MM-dd') : null;
+  const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+
+  // Dòng tiền nạp/rút (để tính vốn ròng lũy kế)
+  const flows = ss.getSheetByName('Nạp rút tiền').getRange('B2:C').getValues()
+    .filter(r => r[0] instanceof Date && num(r[1]) !== null)
+    .map(r => [iso(r[0]), r[1]]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const capAt = key => flows.reduce((s, f) => f[0] <= key ? s + f[1] : s, 0);
+
+  // Chuỗi NAV/đơn vị, VN-Index, NAV, vốn ròng
+  const navSh = ss.getSheetByName('NAV');
+  const nv = navSh.getRange(2, 1, Math.max(navSh.getLastRow() - 1, 1), 6).getValues()
+    .filter(r => r[0] instanceof Date && num(r[4]) !== null && num(r[5]) !== null);
+  const series = nv.map(r => {
+    const o = { d: iso(r[0]), u: r[4], i: r[5] };
+    if (showMoney) { o.nav = num(r[2]); o.cap = capAt(o.d); }
+    return o;
+  });
+
+  // Hiệu suất: bảng theo kỳ, rủi ro, tập trung, lợi nhuận tháng
+  const hs = ss.getSheetByName('Hiệu suất');
+  const periods = hs.getRange('A6:E13').getValues().map(r => ({
+    label: r[0], from: iso(r[1]), p: num(r[2]), b: num(r[3]), x: num(r[4])
+  }));
+  const rk = hs.getRange('H6:J15').getValues();
+  const risk = {
+    volP: num(rk[0][1]), volB: num(rk[0][2]), mddP: num(rk[1][1]), mddB: num(rk[1][2]),
+    curDdP: num(rk[2][1]), curDdB: num(rk[2][2]), sharpeP: num(rk[3][1]), sharpeB: num(rk[3][2]),
+    beta: num(rk[4][1]), corr: num(rk[5][1]), winRate: num(rk[6][1]), months: num(rk[7][1]), rf: num(rk[9][1])
+  };
+  const cc = hs.getRange('I19:J22').getValues();
+  const conc = { marginPct: num(cc[0][1]), topCode: cc[1][0], topPct: num(cc[1][1]), top3Pct: num(cc[2][1]), topSector: cc[3][0], topSectorPct: num(cc[3][1]) };
+  const monthly = hs.getRange(17, 1, 120, 6).getValues().filter(r => r[0] instanceof Date)
+    .map(r => ({ d: iso(r[0]), p: num(r[2]), b: num(r[4]) }));
+
+  // Báo cáo: tổng quan tài sản
+  const bc = ss.getSheetByName('Báo cáo');
+  const top = bc.getRange('A1:I10').getValues();
+  const navNow = num(top[3][1]);
+
+  // Danh mục hiện tại + lãi/lỗ theo mã + bảng giá
+  const ll = {}, perf = [];
+  ss.getSheetByName('Lãi lỗ theo mã').getRange(5, 1, 100, 18).getValues().forEach(r => {
+    if (!r[0]) return;
+    // cycDiv (cột R): cổ tức trong lần nắm giữ hiện tại -> dùng cho bảng danh mục
+    ll[r[0]] = { cost: num(r[4]), unrl: num(r[11]), unrlPct: num(r[12]), realized: num(r[7]), div: num(r[14]), cycDiv: num(r[17]) };
+    const buy = num(r[3]);
+    const p = { code: r[0], sector: r[1] || '', held: (num(r[8]) || 0) > 0,
+      pct: num(r[16]), divPct: buy ? (num(r[14]) || 0) / buy : null };
+    if (showMoney) Object.assign(p, { buy, realized: num(r[7]), unrl: num(r[11]), div: num(r[14]), total: num(r[15]) });
+    perf.push(p);
+  });
+  const llTot = ss.getSheetByName('Lãi lỗ theo mã').getRange('H3:P3').getValues()[0];
+  const bgSh = ss.getSheetByName('Bảng giá');
+  const bg = {};
+  bgSh.getRange(2, 1, Math.max(bgSh.getLastRow() - 1, 1), 11).getValues().forEach(r => {
+    if (r[0]) bg[r[0]] = { sector: r[1], price: num(r[9]), target: num(r[5]), upside: num(r[6]), day: num(r[10]) };
+  });
+  const priceTime = bgSh.getRange('L2').getValue();
+
+  let todayPL = 0, todayW = 0;
+  const holdings = bc.getRange(15, 1, 60, 5).getValues().filter(r => r[0] !== '' && num(r[3])).map(r => {
+    const code = r[0], b = bg[code] || {}, l = ll[code] || {};
+    const day = b.day ?? null, value = num(r[3]), weight = num(r[4]);
+    if (day !== null) { todayPL += value * day / (1 + day); todayW += weight * day / (1 + day); }
+    // Giá vốn sau cổ tức: cổ tức tiền mặt của lần nắm giữ hiện tại (đã nhận + chờ về từ ngày GDKHQ)
+    // được trừ vào vốn -> lãi/lỗ = giá trị hiện tại − vốn sau cổ tức
+    const unrl = l.unrl ?? null, div = l.cycDiv || 0, qty = num(r[1]) || 0;
+    const adjCost = unrl != null ? value - unrl - div : null;
+    const tot = adjCost != null ? value - adjCost : null;
+    const o = { code, sector: b.sector || '', weight, price: num(r[2]) || b.price || null, day,
+      unrlPct: l.unrlPct ?? null, totPct: adjCost > 0 ? tot / adjCost : (l.unrlPct ?? null), hasDiv: div > 0,
+      upside: b.upside ?? null, target: b.target ?? null };
+    if (showMoney) {
+      Object.assign(o, { qty, value, unrl, tot, div: l.cycDiv ?? null,
+        cost: adjCost != null && qty ? adjCost / qty : (l.cost ?? null), costRaw: l.cost ?? null });
+    }
+    return o;
+  }).sort((a, b) => (b.weight || 0) - (a.weight || 0));
+
+  const sectors = ss.getSheetByName('Phân tích').getRange('H5:J20').getValues()
+    .filter(r => r[0] !== '' && num(r[2]) !== null).map(r => ({ name: r[0], pct: r[2] }));
+
+  const out = {
+    full: !!showMoney, owner: !!owner,
+    asOf: series.length ? series[series.length - 1].d : null,
+    priceTime: priceTime instanceof Date ? Utilities.formatDate(priceTime, TZ, 'dd/MM HH:mm') : '',
+    series, periods, risk, conc, monthly, holdings, sectors, perf,
+    mwr: { p: num(top[3][8]), b: num(top[4][8]) },
+    abs: { p: num(top[5][8]), b: num(top[6][8]) },
+    today: { pct: todayW },
+    years: num(top[7][8]),
+    idx: vnIndexNow()
+  };
+
+  if (showMoney) {
+    out.today.pl = todayPL;
+    out.money = {
+      nav: navNow, stocks: num(top[2][1]), cashNet: num(top[1][1]),
+      cash: num(top[5][4]), margin: num(top[6][4]), pending: num(top[7][4]),
+      invested: num(top[3][4]), deposits: num(top[1][4]), withdrawals: num(top[2][4]),
+      profit: num(top[2][8]),
+      realized: num(llTot[0]), unrealized: num(llTot[4]), dividends: num(llTot[7])
+    };
+    // Lịch sử đầu tư: nạp/rút, mua/bán, cổ tức, trái phiếu
+    const TYPES = { 'Nạp tiền': 'flow', 'Rút tiền': 'flow', 'Mua CP': 'buy', 'Bán CP': 'sell', 'Cổ tức': 'div',
+      'Mua TP': 'bond', 'Bán TP': 'bond', 'Gốc trái phiếu': 'bond', 'Lãi trái phiếu': 'div' };
+    const sk = ss.getSheetByName('Tổng hợp sao kê');
+    const rows = sk.getRange(2, 1, Math.max(sk.getLastRow() - 1, 1), 9).getValues()
+      .filter(r => r[1] instanceof Date && TYPES[r[3]])
+      .map(r => ({ d: iso(r[1]), acct: r[0], type: r[3], g: TYPES[r[3]], code: r[4] || r[8] || '', qty: num(r[5]), price: num(r[6]), amt: num(r[2]) }));
+    ss.getSheetByName('Cổ tức CP').getRange('A2:H').getValues()
+      .filter(r => r[1] instanceof Date && r[4])
+      .forEach(r => rows.push({ d: iso(r[1]), acct: r[0] || '', type: 'Cổ tức CP', g: 'div', code: r[4], qty: num(r[5]), price: null, amt: null }));
+    out.history = rows.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+  }
+  if (owner) {
+    out.checks = bc.getRange('H13:I20').getValues().filter(r => r[0] !== '').map(r => ({ name: r[0], value: r[1] }));
+  }
+  return out;
+}
