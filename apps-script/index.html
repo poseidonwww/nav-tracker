@@ -210,6 +210,10 @@
   .dlegend .it .n { flex: 1; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dlegend .it .p { font-weight: 650; }
   .dlegend .sw { margin-right: 0; flex: none; }
+  .iv-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 14px; }
+  .iv-sum > div { padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--card-border); }
+  .iv-sum .k { color: var(--muted); font-size: 12px; }
+  .iv-sum .v { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; margin-top: 2px; }
 
   .heat td { padding: 0; border: 2px solid var(--surface); }
   .heat tr:hover td { background: transparent; }
@@ -296,6 +300,12 @@
       <h3>Lãi/lỗ từng mã đang giữ</h3>
       <p class="note">Đã gồm cổ tức tiền mặt, so với giá vốn. Độ dài thanh theo % lãi/lỗ; số trong ngoặc là tỉ trọng.</p>
       <div class="chart" id="plBars"></div>
+    </div>
+    <div class="card mt">
+      <h3>Giá trị nội tại của NAV (định giá theo giá mục tiêu)</h3>
+      <p class="note" id="ivNote"></p>
+      <div class="iv-sum" id="ivSum"></div>
+      <div class="chart" id="ivChart"></div>
     </div>
     <div class="card mt">
       <h3>Hiệu suất từng mã (gồm cổ tức)</h3>
@@ -918,6 +928,56 @@ function renderPlBars() {
   host.appendChild(svg);
 }
 
+/* Giá trị nội tại của NAV: định giá lại cổ phiếu theo giá mục tiêu (mã chưa có mục tiêu giữ giá thị trường),
+   tiền mặt, tiền chờ về, dư nợ margin giữ nguyên. Biểu đồ thác nước: NAV hiện tại -> đóng góp từng mã -> giá trị nội tại. */
+function renderIntrinsic() {
+  const host = document.getElementById('ivChart'); host.replaceChildren();
+  const M = DATA.money, full = !!(DATA.full && M && M.nav);
+  const rows = DATA.holdings.filter(h => h.price && h.weight).map(h => {
+    const has = h.target > 0, g = has ? h.target / h.price - 1 : 0;
+    return { code: h.code, has, g, c: h.weight * g, amt: full && h.qty ? h.qty * (has ? h.target - h.price : 0) : null };
+  });
+  const withT = rows.filter(r => r.has).sort((a, b) => b.c - a.c), noT = rows.filter(r => !r.has);
+  const up = full ? rows.reduce((a, r) => a + (r.amt || 0), 0) / M.nav : rows.reduce((a, r) => a + r.c, 0);
+  if (full) rows.forEach(r => { r.c = (r.amt || 0) / M.nav; });
+  // tóm tắt
+  const S = document.getElementById('ivSum'); S.replaceChildren();
+  const box = (k, v, cls) => { const d = el('div'); d.appendChild(el('div', { class: 'k' }, k)); d.appendChild(el('div', { class: 'v' + (cls ? ' ' + cls : '') }, v)); S.appendChild(d); };
+  box('NAV hiện tại', full ? vndFull(M.nav) : '100%');
+  box('Giá trị nội tại', full ? vndFull(M.nav * (1 + up)) : pct(1 + up, 1) + ' NAV', 'up');
+  box('Tiềm năng tăng', spct(up, 1), dirClass(up));
+  box('Mã có giá mục tiêu', withT.length + '/' + rows.length);
+  document.getElementById('ivNote').textContent = 'Định giá lại cổ phiếu đang giữ theo giá mục tiêu ở Bảng giá; tiền mặt, tiền chờ về và dư nợ margin giữ nguyên. Mỗi thanh là phần NAV tăng thêm nếu mã đó đạt đúng giá mục tiêu.' +
+    (noT.length ? ' Chưa có giá mục tiêu (tính theo giá hiện tại): ' + noT.map(r => r.code).join(', ') + '.' : '');
+  if (!withT.length) { host.appendChild(el('div', { class: 'empty' }, 'Chưa có mã nào có giá mục tiêu')); return; }
+  // thác nước
+  const items = [{ name: 'NAV hiện tại', s: 0, e: 1, kind: 'base' }];
+  let cum = 1;
+  withT.forEach(r => { items.push({ name: r.code, s: cum, e: cum + r.c, kind: r.c >= 0 ? 'pos' : 'neg', r }); cum += r.c; });
+  items.push({ name: 'Giá trị nội tại', s: 0, e: cum, kind: 'end' });
+  const W = host.clientWidth || 700, rowH = 28, lw = 104, rpad = 200, Ht = items.length * rowH + 8;
+  const lo = Math.min(0, ...items.map(i => Math.min(i.s, i.e))), hi = Math.max(...items.map(i => Math.max(i.s, i.e)));
+  const X = v => lw + (v - lo) / ((hi - lo) || 1) * (W - lw - rpad);
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${Ht}`, height: Ht, role: 'img', 'aria-label': 'Giá trị nội tại của NAV' });
+  const col = { base: css('--s1'), end: '#8b5cf6', pos: css('--good'), neg: css('--bad') }, ink = css('--ink'), ink2 = css('--ink-2'), muted = css('--muted'), axis = css('--axis');
+  [1, cum].forEach(v => svg.appendChild(sv('line', { x1: X(v), x2: X(v), y1: 2, y2: Ht - 2, stroke: axis, 'stroke-dasharray': '3 4' })));
+  items.forEach((it, i) => {
+    const y = i * rowH + 6, bh = 16, x0 = X(Math.min(it.s, it.e)), x1 = X(Math.max(it.s, it.e)), big = it.kind === 'base' || it.kind === 'end';
+    const g = sv('g');
+    const lb = sv('text', { x: lw - 10, y: y + 12.5, 'text-anchor': 'end', 'font-size': 12.5, 'font-weight': big ? 700 : 650, fill: big ? ink : ink2 }); lb.textContent = it.name; g.appendChild(lb);
+    g.appendChild(sv('rect', { x: x0, y, width: Math.max(2, x1 - x0), height: bh, rx: 4, fill: col[it.kind], opacity: big ? 0.9 : 0.85 }));
+    let txt, sub = '';
+    if (it.kind === 'base') txt = full ? vnd(M.nav) : '100%';
+    else if (it.kind === 'end') { txt = full ? vnd(M.nav * cum) : pct(cum, 1); sub = spct(cum - 1, 1) + ' so với NAV'; }
+    else { txt = (full ? vnd(it.r.amt, true) + ' · ' : '') + spct(it.r.c, 1); sub = 'giá → MT ' + spct(it.r.g, 0); }
+    const vt = sv('text', { x: x1 + 8, y: y + 12.5, 'font-size': 12, 'font-weight': 650, fill: big ? ink : ink2 }); vt.textContent = txt; g.appendChild(vt);
+    if (sub) { const st = sv('text', { x: x1 + 8 + txt.length * 6.8 + 6, y: y + 12.5, 'font-size': 11, fill: muted }); st.textContent = sub; g.appendChild(st); }
+    const t = sv('title'); t.textContent = it.name + ': ' + txt + (sub ? ' (' + sub + ')' : ''); g.appendChild(t);
+    svg.appendChild(g);
+  });
+  host.appendChild(svg);
+}
+
 /* Cột lợi nhuận từng tháng: danh mục và VN-Index cạnh nhau */
 function renderMonthBars() {
   const host = document.getElementById('monthBars'); host.replaceChildren();
@@ -1047,7 +1107,7 @@ function renderPeriodSeg() {
 function renderAll() {
   renderKpis(); renderInsights(); renderComp(); renderHoldings(); renderSectors(); renderPerf();
   renderPeriodSeg(); renderCharts(sliceSeries());
-  renderPlBars(); renderMonthBars();
+  renderPlBars(); renderIntrinsic(); renderMonthBars();
   renderHeat(); renderPeriodTable(); renderRisk(); renderHistory(); renderChecks();
 }
 if (!DATA) {
