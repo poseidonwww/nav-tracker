@@ -191,6 +191,25 @@
   .comp-rows .muted { font-size: 12.5px; }
   .comp-rows .v { font-weight: 650; font-size: 15px; margin-top: 2px; }
   .comp-rows .tot .v { color: var(--s1); }
+  #compRows { flex: 1; min-width: 220px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+
+  /* ---- biểu đồ tròn ---- */
+  .donut-wrap { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .donut { position: relative; flex: none; }
+  .donut svg { display: block; overflow: visible; }
+  .donut path { transition: transform .15s ease, opacity .15s; transform-origin: center; cursor: default; }
+  .donut path.dim { opacity: .35; }
+  .donut .ctr { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; padding: 0 22%; }
+  .donut .ctr b { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+  .donut .ctr span { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+  .donut-center { display: flex; justify-content: center; margin: 4px 0 12px; }
+  .dlegend { flex: 1; min-width: 170px; display: grid; gap: 2px; font-size: 12.5px; }
+  .dlegend.cols2 { grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  .dlegend .it { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 7px; cursor: default; }
+  .dlegend .it.on, .dlegend .it:hover { background: var(--surface-2); }
+  .dlegend .it .n { flex: 1; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dlegend .it .p { font-weight: 650; }
+  .dlegend .sw { margin-right: 0; flex: none; }
 
   .heat td { padding: 0; border: 2px solid var(--surface); }
   .heat tr:hover td { background: transparent; }
@@ -242,10 +261,17 @@
       <p class="note">Tự tổng hợp từ dữ liệu mới nhất.</p>
       <div class="insights" id="insights"></div>
     </div>
-    <div class="card mt" id="compCard" style="display:none">
-      <h3>Cơ cấu tài sản</h3>
-      <div class="comp" id="compBar" role="img" aria-label="Cơ cấu tài sản"></div>
-      <div class="comp-rows" id="compRows"></div>
+    <div class="grid two mt">
+      <div class="card" id="compCard">
+        <h3 id="compTitle">Cơ cấu tài sản</h3>
+        <p class="note" id="compNote">Tổng tài sản trước khi trừ dư nợ margin.</p>
+        <div class="donut-wrap"><div id="compDonut"></div><div class="comp-rows" id="compRows"></div></div>
+      </div>
+      <div class="card">
+        <h3>Phân bổ theo ngành</h3>
+        <p class="note">Tỉ trọng phần cổ phiếu đang nắm giữ.</p>
+        <div class="donut-wrap"><div id="sectorDonut"></div><div class="dlegend" id="sectorLegend"></div></div>
+      </div>
     </div>
   </section>
 
@@ -259,11 +285,17 @@
         <div class="scroll"><table class="rtable hov" id="holdTable"></table></div>
       </div>
       <div class="card">
-        <h3>Tỉ trọng theo ngành</h3>
-        <p class="note">Phần cổ phiếu đang nắm giữ.</p>
-        <div class="chart" id="sectorChart"></div>
+        <h3>Tỉ trọng theo mã</h3>
+        <p class="note">Tỉ trọng trong phần cổ phiếu (bảng bên cạnh tính trên NAV). Rê chuột hoặc chạm để xem chi tiết.</p>
+        <div id="codeDonut" class="donut-center"></div>
+        <div class="dlegend cols2" id="codeLegend"></div>
         <table class="kv" id="concTable" style="margin-top:12px"></table>
       </div>
+    </div>
+    <div class="card mt">
+      <h3>Lãi/lỗ từng mã đang giữ</h3>
+      <p class="note">Đã gồm cổ tức tiền mặt, so với giá vốn. Độ dài thanh theo % lãi/lỗ; số trong ngoặc là tỉ trọng.</p>
+      <div class="chart" id="plBars"></div>
     </div>
     <div class="card mt">
       <h3>Hiệu suất từng mã (gồm cổ tức)</h3>
@@ -311,7 +343,13 @@
   <!-- 4. Hiệu suất -->
   <section id="hieu-suat">
     <div class="sec-h"><h2>Hiệu suất &amp; rủi ro</h2></div>
-    <div class="grid wide">
+    <div class="card">
+      <h3>Lợi nhuận từng tháng: danh mục so với VN-Index</h3>
+      <p class="note">Theo NAV/đơn vị (TWR). Rê chuột vào từng tháng để xem chênh lệch.</p>
+      <div class="legend" id="monthLegend"></div>
+      <div class="chart" id="monthBars"></div>
+    </div>
+    <div class="grid wide mt">
       <div class="card">
         <h3>Lợi nhuận từng tháng</h3>
         <p class="note">Ô màu: danh mục (xanh lời, đỏ lỗ). Dòng chữ nhỏ: VN-Index cùng tháng.</p>
@@ -551,18 +589,58 @@ function renderInsights() {
 }
 
 /* ---------- 2. Cơ cấu tài sản ---------- */
+/* ---------- biểu đồ tròn (donut) ---------- */
+const PAL = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6', '#a855f7', '#64748b'];
+function arcD(cx, cy, r0, r1, a0, a1) {
+  if (a1 - a0 >= 2 * Math.PI - 1e-6) a1 = a0 + 2 * Math.PI - 1e-4;
+  const large = a1 - a0 > Math.PI ? 1 : 0, P = (r, a) => (cx + r * Math.sin(a)).toFixed(2) + ' ' + (cy - r * Math.cos(a)).toFixed(2);
+  return `M${P(r1, a0)}A${r1} ${r1} 0 ${large} 1 ${P(r1, a1)}L${P(r0, a1)}A${r0} ${r0} 0 ${large} 0 ${P(r0, a0)}Z`;
+}
+// items: [{ name, v, color, sub }]; opts: { size, label, center: { t, s }, legend: phần tử chú giải, fmt(item, tot) }
+function donut(host, items, opts = {}) {
+  host.replaceChildren();
+  items = items.filter(i => i.v > 0);
+  if (!items.length) { host.appendChild(el('div', { class: 'empty' }, 'Chưa có dữ liệu')); if (opts.legend) opts.legend.replaceChildren(); return; }
+  const S = opts.size || 176, R = S / 2, r0 = R * 0.64, tot = items.reduce((a, i) => a + i.v, 0), gap = items.length > 1 ? 0.014 : 0;
+  const wrap = el('div', { class: 'donut', style: `width:${S}px;height:${S}px` });
+  const svg = sv('svg', { viewBox: `0 0 ${S} ${S}`, width: S, height: S, role: 'img', 'aria-label': opts.label || '' });
+  const ctr = el('div', { class: 'ctr' });
+  const setCtr = (t, s) => ctr.replaceChildren(el('b', {}, t), el('span', {}, s));
+  const dflt = () => setCtr(opts.center ? opts.center.t : '', opts.center ? opts.center.s : '');
+  const paths = [], rows = [];
+  let a = 0;
+  items.forEach((it, i) => {
+    const a1 = a + it.v / tot * 2 * Math.PI;
+    const p = sv('path', { d: arcD(R, R, r0, R - 1, a + gap / 2, a1 - gap / 2), fill: it.color, tabindex: 0 });
+    it._on = () => { paths.forEach((q, j) => q.classList.toggle('dim', j !== i)); rows.forEach((q, j) => q.classList.toggle('on', j === i)); setCtr(pct(it.v / tot, 1), it.name + (it.sub ? ' · ' + it.sub : '')); };
+    it._off = () => { paths.forEach(q => q.classList.remove('dim')); rows.forEach(q => q.classList.remove('on')); dflt(); };
+    p.addEventListener('pointerenter', it._on); p.addEventListener('pointerleave', it._off);
+    p.addEventListener('focus', it._on); p.addEventListener('blur', it._off);
+    svg.appendChild(p); paths.push(p); a = a1;
+  });
+  wrap.appendChild(svg); wrap.appendChild(ctr); host.appendChild(wrap); dflt();
+  if (opts.legend) {
+    opts.legend.replaceChildren();
+    items.forEach(it => {
+      const r = el('div', { class: 'it' });
+      r.appendChild(el('span', { class: 'sw', style: 'background:' + it.color }));
+      r.appendChild(el('span', { class: 'n' }, it.name));
+      r.appendChild(el('span', { class: 'p' }, opts.fmt ? opts.fmt(it, tot) : pct(it.v / tot, 1)));
+      r.addEventListener('pointerenter', it._on); r.addEventListener('pointerleave', it._off);
+      opts.legend.appendChild(r); rows.push(r);
+    });
+  }
+}
+
 function renderComp() {
-  const M = DATA.money, card = document.getElementById('compCard');
-  if (!DATA.full || !M) { card.style.display = 'none'; return; }
-  card.style.display = '';
-  const parts = [
-    { name: 'Cổ phiếu', v: M.stocks, c: css('--s1') },
-    { name: 'Tiền mặt', v: Math.max(0, M.cash || 0), c: css('--s3') },
-    { name: 'Tiền chờ về', v: Math.max(0, M.pending || 0), c: css('--s4') }
-  ].filter(p => p.v > 0);
-  const tot = parts.reduce((a, p) => a + p.v, 0) || 1;
-  const bar = document.getElementById('compBar'); bar.replaceChildren();
-  parts.forEach(p => bar.appendChild(el('div', { style: 'flex:' + (p.v / tot) + ';background:' + p.c, title: p.name + ': ' + vndFull(p.v) })));
+  const M = DATA.money, card = document.getElementById('compCard'), other = card.nextElementSibling;
+  if (!DATA.full || !M) { card.style.display = 'none'; other.style.gridColumn = '1 / -1'; return; }
+  card.style.display = ''; other.style.gridColumn = '';
+  donut(document.getElementById('compDonut'), [
+    { name: 'Cổ phiếu', v: M.stocks, color: css('--s1') },
+    { name: 'Tiền mặt', v: Math.max(0, M.cash || 0), color: css('--s3') },
+    { name: 'Tiền chờ về', v: Math.max(0, M.pending || 0), color: css('--s4') }
+  ], { size: 164, label: 'Cơ cấu tài sản', center: { t: vnd(M.nav), s: 'NAV (sau margin)' } });
   const rows = document.getElementById('compRows'); rows.replaceChildren();
   const item = (sw, name, v, extra, cls) => {
     const d = el('div', cls ? { class: cls } : {}); const l = el('div', { class: 'muted' });
@@ -624,20 +702,15 @@ function renderHoldings() {
   sortableTable(document.getElementById('holdTable'), cols, H, holdSort, renderHoldings);
 }
 function renderSectors() {
-  const host = document.getElementById('sectorChart'); host.replaceChildren();
-  const S = DATA.sectors.slice().sort((a, b) => b.pct - a.pct);
-  if (!S.length) { host.appendChild(el('div', { class: 'empty' }, 'Chưa có dữ liệu')); return; }
-  const W = host.clientWidth || 340, rowH = 30, lw = 118, rw = 52, H = S.length * rowH + 4;
-  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Tỉ trọng theo ngành' });
-  const max = Math.max(...S.map(s => s.pct)), bw = Math.max(40, W - lw - rw), c1 = css('--s1'), track = css('--btn');
-  S.forEach((s, i) => {
-    const y = i * rowH + 6, w = Math.max(6, bw * s.pct / max), bh = 14;
-    const lb = sv('text', { x: lw - 10, y: y + 11, 'text-anchor': 'end', 'font-size': 12.5, fill: css('--ink-2') }); lb.textContent = s.name; svg.appendChild(lb);
-    svg.appendChild(sv('rect', { x: lw, y, width: bw, height: bh, rx: 7, fill: track }));
-    svg.appendChild(sv('rect', { x: lw, y, width: w, height: bh, rx: 7, fill: c1, opacity: Math.max(0.45, 1 - i * 0.07) }));
-    const v = sv('text', { x: lw + bw + 8, y: y + 11, 'font-size': 12.5, fill: css('--ink'), 'font-weight': 600 }); v.textContent = pct(s.pct, 1); svg.appendChild(v);
-  });
-  host.appendChild(svg);
+  const S = DATA.sectors.slice().filter(s => s.pct > 0).sort((a, b) => b.pct - a.pct);
+  donut(document.getElementById('sectorDonut'), S.map((s, i) => ({ name: s.name, v: s.pct, color: PAL[i % PAL.length] })),
+    { size: 164, label: 'Phân bổ theo ngành', center: { t: String(S.length), s: 'ngành' }, legend: document.getElementById('sectorLegend') });
+  const H = DATA.holdings.filter(h => h.weight > 0).sort((a, b) => b.weight - a.weight);
+  const top = H.slice(0, 9), rest = H.slice(9);
+  const items = top.map((h, i) => ({ name: h.code, v: h.weight, color: PAL[i % PAL.length], sub: h.sector }));
+  if (rest.length) items.push({ name: 'Khác (' + rest.length + ' mã)', v: rest.reduce((a, h) => a + h.weight, 0), color: '#94a3b8' });
+  donut(document.getElementById('codeDonut'), items,
+    { size: 184, label: 'Tỉ trọng theo mã', center: { t: String(H.length), s: 'mã đang giữ' }, legend: document.getElementById('codeLegend') });
   const C = DATA.conc, t = document.getElementById('concTable'); t.replaceChildren();
   [['Mã lớn nhất', (C.topCode || '') + ' · ' + pct(C.topPct, 1)], ['3 mã lớn nhất', pct(C.top3Pct, 1)], ['Ngành lớn nhất', (C.topSector || '') + ' · ' + pct(C.topSectorPct, 1)]]
     .forEach(([a, b]) => { const r = el('tr'); r.appendChild(el('td', {}, a)); r.appendChild(el('td', { style: 'font-weight:600' }, b)); t.appendChild(r); });
@@ -820,6 +893,74 @@ function hexRgb(h) { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(
 function mix(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; }
 function lum(rgb) { const [r, g, b] = rgb.match(/\d+/g).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
 function divColor(v) { return mix(css('--mid'), v >= 0 ? css('--s3') : css('--neg-pole'), Math.min(Math.abs(v) / 0.08, 1) * 0.9); }
+/* Thanh ngang lãi/lỗ từng mã đang giữ (xanh lời, đỏ lỗ, trục 0 ở giữa) */
+function renderPlBars() {
+  const host = document.getElementById('plBars'); host.replaceChildren();
+  const H = DATA.holdings.map(h => Object.assign({}, h, { v: h.totPct ?? h.unrlPct })).filter(h => h.v != null).sort((a, b) => b.v - a.v);
+  if (!H.length) { host.appendChild(el('div', { class: 'empty' }, 'Chưa có dữ liệu')); return; }
+  const W = host.clientWidth || 600, rowH = 30, lw = 58, rpad = 118, Ht = H.length * rowH + 6;
+  const mn = Math.min(0, ...H.map(h => h.v)), mx = Math.max(0, ...H.map(h => h.v)), span = (mx - mn) || 0.01;
+  const X = v => lw + (v - mn) / span * (W - lw - rpad);
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${Ht}`, height: Ht, role: 'img', 'aria-label': 'Lãi/lỗ từng mã đang giữ' });
+  const good = css('--good'), bad = css('--bad'), ink2 = css('--ink-2'), muted = css('--muted');
+  H.forEach((h, i) => {
+    const y = i * rowH + 6, bh = 16, x0 = X(0), x1 = X(h.v);
+    const g = sv('g'); const t = sv('title'); t.textContent = h.code + ': ' + spct(h.v, 1) + ' · tỉ trọng ' + pct(h.weight, 1); g.appendChild(t);
+    const lb = sv('text', { x: lw - 10, y: y + 12.5, 'text-anchor': 'end', 'font-size': 12.5, 'font-weight': 650, fill: css('--ink') }); lb.textContent = h.code; g.appendChild(lb);
+    g.appendChild(sv('rect', { x: Math.min(x0, x1), y, width: Math.max(2, Math.abs(x1 - x0)), height: bh, rx: 4, fill: h.v >= 0 ? good : bad, opacity: 0.85 }));
+    const vt = sv('text', { x: (h.v >= 0 ? x1 : x0) + 8, y: y + 12.5, 'font-size': 12, fill: ink2, 'font-weight': 600 });
+    vt.textContent = spct(h.v, 1); g.appendChild(vt);
+    const wt = sv('text', { x: (h.v >= 0 ? x1 : x0) + 8 + vt.textContent.length * 7, y: y + 12.5, 'font-size': 11, fill: muted });
+    wt.textContent = '(' + pct(h.weight, 1) + ')'; g.appendChild(wt);
+    svg.appendChild(g);
+  });
+  svg.appendChild(sv('line', { x1: X(0), x2: X(0), y1: 2, y2: Ht - 2, stroke: css('--axis'), 'stroke-width': 1 }));
+  host.appendChild(svg);
+}
+
+/* Cột lợi nhuận từng tháng: danh mục và VN-Index cạnh nhau */
+function renderMonthBars() {
+  const host = document.getElementById('monthBars'); host.replaceChildren();
+  const c1 = css('--s1'), c2 = css('--s2');
+  legend(document.getElementById('monthLegend'), [{ name: 'Danh mục', color: c1 }, { name: 'VN-Index', color: c2 }]);
+  const M = DATA.monthly.filter((m, i) => i > 0 && m.p != null);
+  if (!M.length) { host.appendChild(el('div', { class: 'empty' }, 'Chưa có dữ liệu')); return; }
+  const W = host.clientWidth || 700, Ht = 250, m = { l: 52, r: 10, t: 10, b: 28 };
+  const vals = M.flatMap(x => [x.p, x.b]).filter(v => v != null);
+  const ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 4), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const Y = v => m.t + (hi - v) / (hi - lo) * (Ht - m.t - m.b), band = (W - m.l - m.r) / M.length, bw = Math.max(3, Math.min(16, band * 0.34));
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${Ht}`, height: Ht, role: 'img', 'aria-label': 'Lợi nhuận từng tháng' });
+  const grid = css('--grid'), axis = css('--axis'), muted = css('--muted');
+  ticks.forEach(v => {
+    svg.appendChild(sv('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: Math.abs(v) < 1e-12 ? axis : grid, 'stroke-dasharray': Math.abs(v) < 1e-12 ? 'none' : '3 4' }));
+    const t = sv('text', { x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: muted }); t.textContent = spct(v, 0); svg.appendChild(t);
+  });
+  const hl = sv('rect', { y: m.t, height: Ht - m.t - m.b, width: band, fill: css('--btn'), opacity: 0 }); svg.appendChild(hl);
+  const step = Math.max(1, Math.ceil(M.length / Math.floor((W - m.l - m.r) / 46)));
+  M.forEach((x, i) => {
+    const cx = m.l + band * (i + 0.5), [yy, mo] = x.d.split('-');
+    [[x.p, c1, cx - bw - 1], [x.b, c2, cx + 1]].forEach(([v, col, bx]) => {
+      if (v == null) return;
+      svg.appendChild(sv('rect', { x: bx, y: Math.min(Y(0), Y(v)), width: bw, height: Math.max(1, Math.abs(Y(v) - Y(0))), rx: 2.5, fill: col, opacity: 0.9 }));
+    });
+    if (i % step === 0) { const t = sv('text', { x: cx, y: Ht - 8, 'text-anchor': 'middle', 'font-size': 11, fill: muted }); t.textContent = 'T' + (+mo) + '/' + yy.slice(2); svg.appendChild(t); }
+  });
+  const hit = sv('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: Ht - m.t - m.b, fill: 'transparent' }); svg.appendChild(hit);
+  host.appendChild(svg);
+  const tip = el('div', { class: 'tip' }); host.appendChild(tip);
+  hit.addEventListener('pointermove', ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width, i = Math.min(M.length - 1, Math.max(0, Math.floor((px - m.l) / band))), x = M[i];
+    hl.setAttribute('x', m.l + band * i); hl.setAttribute('opacity', 0.6);
+    const [yy, mo] = x.d.split('-');
+    tip.replaceChildren(el('div', { class: 't' }, 'Tháng ' + (+mo) + '/' + yy));
+    [['Danh mục', x.p, c1], ['VN-Index', x.b, c2]].forEach(([n, v, col]) => { const rw = el('div', { class: 'row' }); rw.appendChild(el('i', { class: 'key', style: 'background:' + col })); rw.appendChild(el('b', {}, spct(v))); rw.appendChild(el('span', {}, n)); tip.appendChild(rw); });
+    if (x.p != null && x.b != null) tip.appendChild(el('div', { class: 't', style: 'margin:4px 0 0' }, 'Chênh lệch: ' + pts(x.p - x.b)));
+    tip.style.opacity = 1; const cx = m.l + band * (i + 0.5), tw = tip.offsetWidth;
+    tip.style.left = (cx + 14 + tw > W ? cx - 14 - tw : cx + 14) + 'px'; tip.style.top = (m.t + 4) + 'px';
+  });
+  hit.addEventListener('pointerleave', () => { tip.style.opacity = 0; hl.setAttribute('opacity', 0); });
+}
+
 function renderHeat() {
   const t = document.getElementById('heat'); t.replaceChildren();
   const byYear = {};
@@ -906,6 +1047,7 @@ function renderPeriodSeg() {
 function renderAll() {
   renderKpis(); renderInsights(); renderComp(); renderHoldings(); renderSectors(); renderPerf();
   renderPeriodSeg(); renderCharts(sliceSeries());
+  renderPlBars(); renderMonthBars();
   renderHeat(); renderPeriodTable(); renderRisk(); renderHistory(); renderChecks();
 }
 if (!DATA) {
