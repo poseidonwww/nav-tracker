@@ -18,16 +18,17 @@ All prices come from public VNDirect APIs:
 | File | Contents |
 |---|---|
 | `apps-script/Config.gs` | Config helpers `ss_()`, `ownerKey_()`, `publicMoney_()`; `onOpen` menu "📈 NAV"; `caiDat()` (first-run setup); `xemLink()` |
-| `apps-script/Ma.gs` | `capNhatGia` (prices), `tinhGiaVon` (moving-average cost), `chayTuDong` (5-minute trigger), `capNhatIndex`, `ghiNAV`, `dienGiaLichSu` (month-end prices), `capNhatCoTucChoVe` (dividends), `cuoiNgay` (daily ~15:30), `taoTrigger` |
-| `apps-script/Web.gs` | `doGet` (web app), `trangWeb`, `layDuLieuWeb` (data contract for the page), `vnIndexNow` |
+| `apps-script/Ma.gs` | `capNhatGia` (prices), `tinhGiaVon` (moving-average cost), `chayTuDong` (5-minute trigger), `capNhatIndex`, `ghiNAV`, `dienGiaLichSu` (month-end prices), `capNhatCoTucChoVe` (dividends), `capNhatLichCoTuc` (dividend calendar), `cuoiNgay` (daily ~15:30), `taoTrigger` |
+| `apps-script/Web.gs` | `doGet` (web app), `trangWeb` (page cached 4 min in CacheService, cleared by `xoaDemWeb_`), `layDuLieuWeb` (data contract for the page), `vnIndexNow`, `benchHistory_` (VN30/VNMID) |
+| `apps-script/Import.gs` + `Import.html` | Menu 📥: import a broker statement from Excel/CSV (SheetJS in the dialog) into B/C/H of a broker sheet, skipping duplicates |
 | `apps-script/index.html` | Dashboard UI (vanilla JS + SVG charts). Data is injected as `window.__NAV__` before `</head>` |
-| `cloudflare/worker.js` + `wrangler.toml` | Optional proxy that serves the page at `*.workers.dev`, with a 5-minute cache |
+| `cloudflare/worker.js` + `icons.js` + `wrangler.toml` | Optional proxy that serves the page at `*.workers.dev`, with a 5-minute cache. Also serves the PWA (manifest, `sw.js`, icons) and remembers the private key in an HttpOnly cookie after `?k=` (clear with `?logout`) |
 
-In the **template copy of the Sheet**, the bound Apps Script project has the three `.gs` files concatenated into one `Code.gs`, plus `index.html` and a legacy unused `giacophieu.gs`.
+In the **template copy of the Sheet**, the bound Apps Script project has `Config.gs`, `Ma.gs`, `Web.gs` and `Import.gs` concatenated into one `Code.gs`, plus `index.html`, `Import.html` and a legacy unused `giacophieu.gs`.
 
 ## Configuration: never hard-code it
 
-- Values live in **Script Properties**: `OWNER_KEY` (private-link key, auto-generated), `PUBLIC_MONEY` (`'true'` lets the share link show amounts) and `SHEET_ID` (only for a standalone script).
+- Values live in **Script Properties**: `OWNER_KEY` (private-link key, auto-generated), `PUBLIC_MONEY` (`'true'` lets the share link show amounts), `MARGIN_CALL_RATIO` (default `0.35`) and `SHEET_ID` (only for a standalone script).
 - Never commit any of these:
   - keys, Sheet IDs or web app deployment URLs;
   - `.clasp.json`;
@@ -50,6 +51,7 @@ In the **template copy of the Sheet**, the bound Apps Script project has the thr
 | `Cổ tức CP` | Stock dividends and bonus shares (B date = ex-date, E ticker, F qty). The script appends rows automatically |
 | `Cổ tức chờ về` | Written by the script: cash dividends from the ex-date. H and I are formulas ("Đã về" once the statement shows the payment) |
 | `Giá vốn` | Written by the script (`tinhGiaVon`): A ticker, B qty, C moving-average cost, D cost, E realized P&L, F holding-cycle start |
+| `Lịch cổ tức` | Written by `capNhatLichCoTuc` (end of day): pending ("Chờ về"), announced ("Đã công bố") and estimated ("Ước tính", last year's payment repeated) dividends for held tickers |
 | `Lãi lỗ theo mã` | Per-ticker P&L (row 3 totals, row 4 headers, data from row 5). E and H read `Giá vốn`; O = cash dividends incl. pending; R = dividends in the current holding cycle |
 | `Tiền mặt` | Row 5 = cash from statements (equals the app balance); row 6 = **user input** for pending sale proceeds; row 7 = pending dividends (auto) |
 | `Báo cáo` | B2 cash, B3 stocks, B4 NAV; **E7 margin debt = user input** (negative); data checks at **H12:I20** (all should be 0) |

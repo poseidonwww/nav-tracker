@@ -30,6 +30,9 @@ function onOpen() {
     .addItem('Tính lại giá vốn', 'tinhGiaVon')
     .addItem('Cập nhật cổ tức', 'capNhatCoTucChoVe')
     .addItem('Chạy cập nhật cuối ngày', 'cuoiNgay')
+    .addItem('Cập nhật lịch cổ tức', 'capNhatLichCoTuc')
+    .addSeparator()
+    .addItem('📥 Nhập sao kê từ file (Excel/CSV)', 'moNhapSaoKe')
     .addSeparator()
     .addItem('Xem link web', 'xemLink')
     .addToUi();

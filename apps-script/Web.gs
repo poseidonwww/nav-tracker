@@ -17,11 +17,47 @@ function doGet(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+// Trang dựng sẵn được lưu đệm (nén gzip) 4 phút cho mỗi chế độ để mở nhanh; xoá đệm khi giá/dữ liệu cập nhật.
+const WEB_CACHE_SEC = 240;
 function trangWeb(owner) {
+  const key = 'page_' + (owner ? 'o' : 'p'), cache = CacheService.getScriptCache();
+  try {
+    const hit = cache.get(key);
+    if (hit) return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(hit), 'application/x-gzip')).getDataAsString('UTF-8');
+  } catch (e) {}
   const data = layDuLieuWeb(owner || publicMoney_(), owner);
   const json = JSON.stringify(data).replace(/</g, '\\x3c'); // an toàn khi nằm trong <script>
   const tpl = HtmlService.createHtmlOutputFromFile('index').getContent();
-  return tpl.replace('</head>', () => '<script>window.__NAV__ = ' + json + ';</script>\n</head>');
+  const html = tpl.replace('</head>', () => '<script>window.__NAV__ = ' + json + ';</script>\n</head>');
+  try {
+    const z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(html, 'text/html', 'p.html')).getBytes());
+    if (z.length < 95000) cache.put(key, z, WEB_CACHE_SEC);
+  } catch (e) {}
+  return html;
+}
+function xoaDemWeb_() { try { CacheService.getScriptCache().removeAll(['page_o', 'page_p']); } catch (e) {} }
+
+// Chuỗi đóng cửa VN30 và VN-Midcap (VNMID) từ VNDirect, lưu đệm 6 giờ: { t: ['yyyy-MM-dd'...], VN30: [...], VNMID: [...] }
+function benchHistory_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('bench2');
+  if (hit) return JSON.parse(hit);
+  const now = Math.floor(Date.now() / 1000), from = now - 3 * 365 * 86400, out = {};
+  const syms = ['VN30', 'VNMID'];
+  const rs = UrlFetchApp.fetchAll(syms.map(s => ({ url: 'https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=' + s + '&from=' + from + '&to=' + now, muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } })));
+  rs.forEach((r, i) => {
+    try {
+      const j = JSON.parse(r.getContentText());
+      out[syms[i]] = { t: j.t.map(x => Utilities.formatDate(new Date(x * 1000), 'UTC', 'yyyy-MM-dd')), c: j.c };
+    } catch (e) {}
+  });
+  try { cache.put('bench2', JSON.stringify(out), 6 * 3600); } catch (e) {}
+  return out;
+}
+// Giá trị chỉ số tại (hoặc ngay trước) từng ngày trong danh sách
+function alignBench_(h, dates) {
+  if (!h || !h.t || !h.t.length) return null;
+  let j = 0;
+  return dates.map(d => { while (j + 1 < h.t.length && h.t[j + 1] <= d) j++; return h.t[j] <= d ? h.c[j] : null; });
 }
 
 // VN-Index phiên gần nhất (kể cả đang giao dịch) từ VNDirect, lưu đệm 5 phút: { d: 'yyyy-MM-dd', c: điểm, prev: điểm phiên trước }
@@ -136,8 +172,27 @@ function layDuLieuWeb(showMoney, owner) {
     abs: { p: num(top[5][8]), b: num(top[6][8]) },
     today: { pct: todayW },
     years: num(top[7][8]),
-    idx: vnIndexNow()
+    idx: vnIndexNow(),
+    marginCall: Number(props_().getProperty('MARGIN_CALL_RATIO')) || 0.35
   };
+
+  // Chỉ số so sánh thêm: VN30, VN-Midcap (cùng ngày với chuỗi NAV)
+  try {
+    const bh = benchHistory_(), dates = series.map(s => s.d);
+    out.bench = { VN30: alignBench_(bh.VN30, dates), VNMID: alignBench_(bh.VNMID, dates) };
+  } catch (e) { out.bench = {}; }
+
+  // Lịch cổ tức (sheet do capNhatLichCoTuc ghi): link chia sẻ không có KL và số tiền
+  const lc = ss.getSheetByName('Lịch cổ tức');
+  if (lc && lc.getLastRow() > 1) {
+    out.divCal = lc.getRange(2, 1, lc.getLastRow() - 1, 8).getValues().filter(r => r[0]).map(r => {
+      const o = { code: r[0], status: r[1], type: r[2], ex: iso(r[3]), pay: iso(r[4]), dps: num(r[5]) };
+      const amt = num(r[7]);
+      o.pctNav = amt != null && navNow ? amt / navNow : null;
+      if (showMoney) Object.assign(o, { qty: num(r[6]), amt });
+      return o;
+    });
+  }
 
   if (showMoney) {
     out.today.pl = todayPL;

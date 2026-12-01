@@ -38,6 +38,7 @@ function capNhatGia() {
   sh.getRange(1, 11, 1, 2).setValues([['% phiên', 'Cập nhật']]);
   sh.getRange(2, 11, n, 1).setValues(pct).setNumberFormat('0.00%');
   sh.getRange(2, 12).setValue(new Date()).setNumberFormat('dd/MM HH:mm:ss');
+  xoaDemWeb_(); // giá mới -> trang web dựng lại ở lần mở tiếp theo
 }
 
 // Giá vốn bình quân di động, gộp mọi tài khoản -> sheet "Giá vốn" (Lãi lỗ theo mã đọc giá vốn, lãi đã chốt từ đây).
@@ -284,13 +285,75 @@ function capNhatCoTucChoVe() {
 }
 
 // Chạy cuối mỗi ngày: giá chốt phiên -> VN-Index -> giá lịch sử -> cổ tức chờ về -> ghi NAV
+// Lịch cổ tức 12 tháng tới cho các mã đang giữ -> sheet "Lịch cổ tức" (tự tạo nếu chưa có).
+//  - "Đã công bố": sự kiện VNDirect có ngày GDKHQ từ hôm nay trở đi (tiền mặt và cổ phiếu).
+//  - "Chờ về": cổ tức tiền đã qua GDKHQ nhưng chưa trả (lấy từ sheet "Cổ tức chờ về").
+//  - "Ước tính": mã từng trả cổ tức tiền trong 12 tháng qua mà chưa công bố đợt tương ứng năm nay
+//    -> giả định trả lại cùng mức, cùng thời điểm (+1 năm), tính trên KL đang giữ.
+function capNhatLichCoTuc() {
+  const TZ = 'Asia/Ho_Chi_Minh', THUE = 0.05, ss = ss_();
+  const key = d => Utilities.formatDate(d, TZ, 'yyyy-MM-dd');
+  const toDate = k => k ? new Date(k.slice(0, 10) + 'T00:00:00+07:00') : '';
+  const addYear = k => k ? (Number(k.slice(0, 4)) + 1) + k.slice(4, 10) : '';
+  const today = key(new Date()), yearAgo = key(new Date(Date.now() - 365 * 86400000)), horizon = key(new Date(Date.now() + 365 * 86400000));
+  const held = {};
+  ss.getSheetByName('Giá vốn').getRange('A2:B').getValues().forEach(r => { if (r[0] && Number(r[1]) > 0) held[String(r[0]).trim()] = Number(r[1]); });
+  const codes = Object.keys(held);
+  const out = [];
+  // chờ về
+  const cv = ss.getSheetByName('Cổ tức chờ về');
+  if (cv && cv.getLastRow() > 1) cv.getRange(2, 1, cv.getLastRow() - 1, 9).getValues().forEach(r => {
+    if (r[1] && r[7] === 'Chờ về' && Number(r[8]) > 0) out.push([r[1], 'Chờ về', 'Tiền', r[2], r[3], r[5], r[4], r[8]]);
+  });
+  if (codes.length) {
+    const resp = UrlFetchApp.fetchAll(codes.map(c => ({
+      url: `https://api-finfo.vndirect.com.vn/v4/events?q=code:${c}~type:DIVIDEND,STOCKDIV,KINDDIV~locale:VN&sort=effectiveDate:desc&size=20`,
+      muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } })));
+    codes.forEach((c, k) => {
+      let ev; try { ev = JSON.parse(resp[k].getContentText()).data || []; } catch (e) { return; }
+      const seenEv = {};  // API đôi khi trả trùng một sự kiện
+      ev = ev.filter(e => { const id = [e.type, (e.effectiveDate || '').slice(0, 10), e.dividend, e.ratio].join('|'); return seenEv[id] ? false : (seenEv[id] = true); });
+      const q = held[c];
+      const future = ev.filter(e => (e.effectiveDate || '').slice(0, 10) >= today);
+      future.forEach(e => {
+        const ex = e.effectiveDate.slice(0, 10), pay = (e.actualDate || e.expiredDate || '').slice(0, 10);
+        if (e.type === 'DIVIDEND' && Number(e.dividend) > 0)
+          out.push([c, 'Đã công bố', 'Tiền', toDate(ex), toDate(pay), Number(e.dividend), q, Math.round(q * e.dividend * (1 - THUE))]);
+        else if ((e.type === 'STOCKDIV' || e.type === 'KINDDIV') && Number(e.ratio) > 0)
+          out.push([c, 'Đã công bố', e.type === 'KINDDIV' ? 'CP thưởng' : 'Cổ phiếu', toDate(ex), toDate(pay), '100:' + e.ratio, q, Math.floor(q * e.ratio / 100)]);
+      });
+      ev.filter(e => e.type === 'DIVIDEND' && Number(e.dividend) > 0 && (e.effectiveDate || '').slice(0, 10) >= yearAgo && e.effectiveDate.slice(0, 10) < today).forEach(e => {
+        const ex = addYear(e.effectiveDate.slice(0, 10)), pay = addYear((e.actualDate || e.expiredDate || '').slice(0, 10));
+        if (ex > horizon) return;
+        const announced = future.some(f => f.type === 'DIVIDEND' && Math.abs(new Date(f.effectiveDate.slice(0, 10)) - new Date(ex)) < 75 * 86400000);
+        if (!announced) out.push([c, 'Ước tính', 'Tiền', toDate(ex), toDate(pay || ex), Number(e.dividend), q, Math.round(q * e.dividend * (1 - THUE))]);
+      });
+    });
+  }
+  out.sort((a, b) => (a[4] || a[3]) - (b[4] || b[3]));
+  let sh = ss.getSheetByName('Lịch cổ tức');
+  if (!sh) {
+    sh = ss.insertSheet('Lịch cổ tức');
+    sh.getRange(1, 1, 1, 9).setValues([['Mã', 'Trạng thái', 'Loại', 'Ngày GDKHQ', 'Ngày trả', 'Cổ tức/CP (đ) hoặc tỷ lệ', 'KL đang giữ', 'Tiền sau thuế / CP nhận', 'Tự động (capNhatLichCoTuc, cuối ngày). "Ước tính" = giả định lặp lại đợt cùng kỳ năm trước.']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 8).clearContent();
+  if (out.length) {
+    sh.getRange(2, 1, out.length, 8).setValues(out);
+    sh.getRange(2, 4, out.length, 2).setNumberFormat('dd/mm/yyyy');
+    sh.getRange(2, 7, out.length, 2).setNumberFormat('#,##0');
+  }
+}
+
 function cuoiNgay() {
   capNhatGia();
   capNhatIndex();
   dienGiaLichSu();
   try { capNhatCoTucChoVe(); } catch (e) { console.warn(e); }
   SpreadsheetApp.flush();
+  try { capNhatLichCoTuc(); } catch (e) { console.warn(e); }
   ghiNAV();
+  xoaDemWeb_();
 }
 
 // Chạy 1 lần để tạo lịch: giá cổ phiếu 5 phút/lần trong phiên, cuối ngày lúc ~15:30

@@ -8,7 +8,12 @@ Theo dõi tài sản ròng (NAV), lãi/lỗ, cổ tức và hiệu suất so v�
 - **NAV theo đơn vị quỹ** (bắt đầu 10.000): đo lợi nhuận TWR không bị ảnh hưởng bởi tiền nạp/rút, so sánh trực tiếp với VN-Index; kèm lãi kép MWR (XIRR).
 - **Giá vốn bình quân di động** (cách các công ty chứng khoán dùng), tách lãi đã chốt / chưa chốt chính xác, gộp nhiều tài khoản.
 - **Cổ tức tự động**: cổ tức tiền mặt ghi nhận từ ngày GDKHQ (chờ về), cổ tức bằng cổ phiếu / cổ phiếu thưởng tự thêm theo ngày GDKHQ.
+- **Lịch cổ tức & thu nhập dự kiến 12 tháng**: cổ tức đã công bố (GDKHQ sắp tới), đang chờ về, và ước tính lặp lại đợt năm trước.
 - Hiệu suất theo kỳ (từ đầu tháng, năm, 3/6/12 tháng), lợi nhuận từng tháng, rủi ro (biến động, sụt giảm tối đa, Sharpe, Beta).
+- So sánh với **VN-Index, VN30, VN-Midcap và gửi tiết kiệm** (bật/tắt trên biểu đồ).
+- **Rủi ro margin & kịch bản**: tỉ lệ tài sản thực, cổ phiếu cần giảm bao nhiêu thì bị gọi ký quỹ, NAV khi VN-Index giảm 5/10/20/30%.
+- **Nhập sao kê từ file Excel/CSV** (menu 📈 NAV → 📥): chọn cột, xem trước, tự bỏ dòng trùng.
+- **Cài như ứng dụng** trên điện thoại (PWA, khi dùng Cloudflare Worker), mở nhanh nhờ bộ đệm.
 - **Trang web**: tổng quan, điểm nhanh tự rút ra, danh mục (sắp xếp được), biểu đồ, lịch sử giao dịch, giao diện sáng/tối, nút ẩn số tiền, hiển thị dạng thẻ trên điện thoại.
 - Ô **kiểm tra dữ liệu** báo khi sao kê thiếu/sai.
 
@@ -55,8 +60,10 @@ apps-script/
   Ma.gs           cập nhật giá, VN-Index, giá lịch sử, NAV, cổ tức, giá vốn, lịch chạy
   Web.gs          dữ liệu cho trang web (doGet)
   index.html      giao diện trang web
+  Import.gs/.html nhập sao kê từ file Excel/CSV
   appsscript.json manifest (múi giờ, quyền web app)
-cloudflare/worker.js   (tuỳ chọn) phục vụ web ở tên miền riêng
+cloudflare/worker.js   (tuỳ chọn) phục vụ web ở tên miền riêng, cài như app (PWA)
+cloudflare/icons.js    biểu tượng app
 ```
 
 Cấu hình riêng nằm trong *Thuộc tính tập lệnh* (Apps Script → Cài đặt dự án), không nằm trong mã:
@@ -66,6 +73,7 @@ Cấu hình riêng nằm trong *Thuộc tính tập lệnh* (Apps Script → Cà
 | `OWNER_KEY` | Khoá link riêng, tự tạo khi cài đặt. Xoá để tạo khoá mới (link riêng cũ hết hiệu lực) |
 | `PUBLIC_MONEY` | `true` nếu muốn link chia sẻ cũng hiện số tiền |
 | `SHEET_ID` | Chỉ cần nếu chạy script dạng độc lập (không gắn với Sheet) |
+| `MARGIN_CALL_RATIO` | Ngưỡng gọi ký quỹ của công ty chứng khoán (mặc định `0.35`) cho thẻ rủi ro margin |
 
 ### Phát triển với clasp (tuỳ chọn)
 

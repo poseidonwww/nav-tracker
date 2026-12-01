@@ -3,7 +3,8 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
 <title>Hành trình chứng khoán — NAV</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -307,6 +308,14 @@
       <div class="iv-sum" id="ivSum"></div>
       <div class="chart" id="ivChart"></div>
     </div>
+    <div class="card mt" id="divCard">
+      <h3>Lịch cổ tức &amp; thu nhập dự kiến 12 tháng</h3>
+      <p class="note" id="divNote"></p>
+      <div class="iv-sum" id="divSum"></div>
+      <div class="legend" id="divLegend"></div>
+      <div class="chart" id="divBars"></div>
+      <div class="scroll" style="margin-top:12px"><table class="rtable hov" id="divTable"></table></div>
+    </div>
     <div class="card mt">
       <h3>Hiệu suất từng mã (gồm cổ tức)</h3>
       <p class="note" id="perfNote"></p>
@@ -337,7 +346,8 @@
     <div class="grid two mt">
       <div class="card">
         <h3>Lợi nhuận đầu tư (TWR) so với VN-Index</h3>
-        <p class="note">Theo NAV/đơn vị, đã loại trừ ảnh hưởng của tiền nạp/rút.</p>
+        <p class="note">Theo NAV/đơn vị, đã loại trừ ảnh hưởng của tiền nạp/rút. Bấm để thêm/bớt chỉ số so sánh.</p>
+        <div class="toolbar"><div class="seg" id="benchSeg" role="group" aria-label="Chỉ số so sánh"></div></div>
         <div class="legend" id="mainLegend"></div>
         <div class="chart" id="mainChart"></div>
       </div>
@@ -375,6 +385,12 @@
       <h3>Rủi ro</h3>
       <p class="note" id="riskNote"></p>
       <div class="scroll"><table class="kv hov" id="riskTable"></table></div>
+    </div>
+    <div class="card mt" id="marginCard">
+      <h3>Rủi ro margin &amp; kịch bản thị trường</h3>
+      <p class="note" id="mgNote"></p>
+      <div class="iv-sum" id="mgSum"></div>
+      <div class="scroll"><table class="rtable hov" id="mgTable"></table></div>
     </div>
   </section>
 
@@ -797,7 +813,8 @@ function lineChart(host, opt) {
     tx.textContent = 'T' + (d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); svg.appendChild(tx);
   });
   opt.series.forEach(s => {
-    const p = xs.map((t, i) => [X(t), Y(s.values[i])]);
+    const p = xs.map((t, i) => [X(t), Y(s.values[i])]).filter((q, i) => s.values[i] != null && isFinite(s.values[i]));
+    if (!p.length) return;
     const dStr = p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
     if (s.area) {
       const id = 'lg' + (++gradId), g = sv('linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 });
@@ -808,11 +825,15 @@ function lineChart(host, opt) {
     }
     svg.appendChild(sv('path', { d: dStr, fill: 'none', stroke: s.color, 'stroke-width': s.area ? 2.25 : 1.75, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': s.dash ? '5 4' : 'none' }));
   });
-  const ends = opt.series.map(s => ({ s, y: Y(s.values[s.values.length - 1]), v: s.values[s.values.length - 1] }));
-  const clash = ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 14;
+  const ends = opt.series.map(s => ({ s, y: Y(s.values[s.values.length - 1]), v: s.values[s.values.length - 1] })).filter(e => e.v != null && isFinite(e.v));
+  // nhãn cuối đường: đẩy cách nhau tối thiểu 14px để không chồng lên nhau
+  const lab = ends.slice().sort((a, b) => a.y - b.y);
+  lab.forEach((e, k) => { e.ly = k ? Math.max(e.y, lab[k - 1].ly + 14) : e.y; });
+  const over = lab.length ? lab[lab.length - 1].ly - (H - m.b) : 0;
+  if (over > 0) lab.forEach(e => { e.ly -= over; });
   ends.forEach(e => {
     svg.appendChild(sv('circle', { cx: X(xs[xs.length - 1]), cy: e.y, r: 4, fill: e.s.color, stroke: surf, 'stroke-width': 2 }));
-    if (!clash) { const t = sv('text', { x: X(xs[xs.length - 1]) + 8, y: e.y + 4, 'font-size': 11.5, fill: e.s.color, 'font-weight': 650 }); t.textContent = opt.yFmt(e.v); svg.appendChild(t); }
+    const t = sv('text', { x: X(xs[xs.length - 1]) + 8, y: e.ly + 4, 'font-size': 11.5, fill: e.s.color, 'font-weight': 650 }); t.textContent = opt.yFmt(e.v); svg.appendChild(t);
   });
   const cross = sv('line', { y1: m.t, y2: H - m.b, stroke: axis, 'stroke-width': 1, opacity: 0 }); svg.appendChild(cross);
   const dots = opt.series.map(s => { const c = sv('circle', { r: 4.5, fill: s.color, stroke: surf, 'stroke-width': 2, opacity: 0 }); svg.appendChild(c); return c; });
@@ -822,9 +843,9 @@ function lineChart(host, opt) {
   const show = i => {
     const cx = X(xs[i]);
     cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('opacity', 1);
-    opt.series.forEach((s, k) => { dots[k].setAttribute('cx', cx); dots[k].setAttribute('cy', Y(s.values[i])); dots[k].setAttribute('opacity', 1); });
+    opt.series.forEach((s, k) => { const ok = s.values[i] != null; dots[k].setAttribute('cx', cx); dots[k].setAttribute('cy', ok ? Y(s.values[i]) : 0); dots[k].setAttribute('opacity', ok ? 1 : 0); });
     tip.replaceChildren(el('div', { class: 't' }, fmtD(opt.x[i])));
-    opt.series.forEach(s => { const r = el('div', { class: 'row' }); r.appendChild(el('i', { class: 'key', style: 'background:' + s.color })); r.appendChild(el('b', {}, (opt.tipFmt || opt.yFmt)(s.values[i]))); r.appendChild(el('span', {}, s.name)); tip.appendChild(r); });
+    opt.series.forEach(s => { if (s.values[i] == null) return; const r = el('div', { class: 'row' }); r.appendChild(el('i', { class: 'key', style: 'background:' + s.color })); r.appendChild(el('b', {}, (opt.tipFmt || opt.yFmt)(s.values[i]))); r.appendChild(el('span', {}, s.name)); tip.appendChild(r); });
     if (opt.extraTip) { const ex = opt.extraTip(i); if (ex) tip.appendChild(el('div', { class: 't', style: 'margin:4px 0 0' }, ex)); }
     tip.style.opacity = 1;
     const tw = tip.offsetWidth; tip.style.left = (cx + 12 + tw > W ? cx - 12 - tw : cx + 12) + 'px'; tip.style.top = (m.t + 4) + 'px';
@@ -871,12 +892,158 @@ function renderCharts(sl) {
   }
   const u0 = sl[0] ? sl[0].u : 1, i0 = sl[0] ? sl[0].i : 1;
   const P = sl.map(p => p.u / u0 - 1), B = sl.map(p => p.i / i0 - 1);
-  legend(document.getElementById('mainLegend'), [{ name: 'Danh mục (TWR)', color: c1 }, { name: 'VN-Index', color: c2 }]);
-  lineChart(document.getElementById('mainChart'), { x, includeZero: true, label: 'Lợi nhuận đầu tư so với VN-Index', yFmt: v => spct(v, 1),
-    series: [{ name: 'Danh mục', color: c1, values: P, area: true }, { name: 'VN-Index', color: c2, values: B }], extraTip: i => 'Chênh lệch: ' + pts(P[i] - B[i]) });
+  const mainSeries = [{ name: 'Danh mục', color: c1, values: P, area: true }];
+  if (benchOn.VNINDEX) mainSeries.push({ name: 'VN-Index', color: c2, values: B });
+  const off = DATA.series.length - sl.length;
+  BENCHES.forEach(b => {
+    if (b.k === 'VNINDEX' || !benchOn[b.k]) return;
+    let vals;
+    if (b.k === 'SAVE') {
+      const rf = DATA.risk.rf || 0, t0 = sl.length ? parseD(sl[0].d) : 0;
+      vals = sl.map(p => Math.pow(1 + rf, (parseD(p.d) - t0) / 864e5 / 365) - 1);
+    } else {
+      const arr = ((DATA.bench || {})[b.k] || []).slice(off);
+      const b0 = arr.find(v => v != null);
+      vals = arr.map(v => v != null && b0 ? v / b0 - 1 : null);
+    }
+    mainSeries.push({ name: b.name, color: css(b.color) || b.color, values: vals, dash: b.k === 'SAVE' });
+  });
+  legend(document.getElementById('mainLegend'), mainSeries.map(s => ({ name: s.name === 'Danh mục' ? 'Danh mục (TWR)' : s.name, color: s.color })));
+  lineChart(document.getElementById('mainChart'), { x, includeZero: true, label: 'Lợi nhuận đầu tư so với chỉ số', yFmt: v => spct(v, 1),
+    series: mainSeries, extraTip: i => benchOn.VNINDEX ? 'Hơn/kém VN-Index: ' + pts(P[i] - B[i]) : '' });
   legend(document.getElementById('ddLegend'), [{ name: 'Danh mục', color: c1 }, { name: 'VN-Index', color: c2 }]);
   lineChart(document.getElementById('ddChart'), { x, includeZero: true, label: 'Sụt giảm từ đỉnh', yFmt: v => pct(v, 1),
     series: [{ name: 'Danh mục', color: c1, values: drawdowns(sl.map(p => p.u)), area: true }, { name: 'VN-Index', color: c2, values: drawdowns(sl.map(p => p.i)) }] });
+}
+
+/* Chỉ số so sánh trên biểu đồ TWR (bật/tắt, nhớ lựa chọn) */
+const BENCHES = [
+  { k: 'VNINDEX', name: 'VN-Index', color: '--s2' },
+  { k: 'VN30', name: 'VN30', color: '#8b5cf6' },
+  { k: 'VNMID', name: 'VN-Midcap', color: '#06b6d4' },
+  { k: 'SAVE', name: 'Gửi tiết kiệm', color: '--muted' }
+];
+let benchOn = { VNINDEX: true };
+try { benchOn = Object.assign(benchOn, JSON.parse(localStorage.getItem('navBench') || '{}')); } catch (e) {}
+function renderBenchSeg() {
+  const seg = document.getElementById('benchSeg'); seg.replaceChildren();
+  BENCHES.forEach(b => {
+    if ((b.k === 'VN30' || b.k === 'VNMID') && !((DATA.bench || {})[b.k] || []).some(v => v != null)) return;
+    if (b.k === 'SAVE' && !DATA.risk.rf) return;
+    const btn = el('button', { type: 'button', 'aria-pressed': String(!!benchOn[b.k]) }, b.name);
+    btn.addEventListener('click', () => {
+      benchOn[b.k] = !benchOn[b.k];
+      try { localStorage.setItem('navBench', JSON.stringify(benchOn)); } catch (e) {}
+      renderBenchSeg(); renderCharts(sliceSeries());
+    });
+    seg.appendChild(btn);
+  });
+}
+
+/* Lịch cổ tức + thu nhập dự kiến 12 tháng (sheet "Lịch cổ tức").
+   Chờ về = đã qua GDKHQ, chưa nhận tiền/CP; Đã công bố = GDKHQ sắp tới; Ước tính = lặp lại đợt trả năm trước. */
+function renderDivCal() {
+  const card = document.getElementById('divCard'), C = DATA.divCal || [];
+  if (!C.length) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const full = !!DATA.full, M = DATA.money;
+  const cash = C.filter(r => /tiền/i.test(r.type));
+  const sumPct = rs => rs.reduce((a, r) => a + (r.pctNav || 0), 0), sumAmt = rs => rs.reduce((a, r) => a + (r.amt || 0), 0);
+  const fut = cash.filter(r => r.status !== 'Chờ về'), wait = cash.filter(r => r.status === 'Chờ về');
+  const S = document.getElementById('divSum'); S.replaceChildren();
+  const box = (k, v, cls, note) => { const d = el('div'); d.appendChild(el('div', { class: 'k' }, k)); d.appendChild(el('div', { class: 'v' + (cls ? ' ' + cls : '') }, v)); if (note) d.appendChild(el('div', { class: 'k' }, note)); S.appendChild(d); };
+  box('Dự kiến 12 tháng tới', full ? vndFull(sumAmt(fut)) : pct(sumPct(fut), 2) + ' NAV', 'up', full ? pct(sumPct(fut), 2) + ' NAV' : 'sau thuế 5%');
+  if (full && M && M.stocks) box('Lợi suất cổ tức', pct(sumAmt(fut) / M.stocks, 2), '', 'trên giá trị cổ phiếu');
+  const ann = fut.filter(r => r.status === 'Đã công bố');
+  box('Đã công bố', full ? vndFull(sumAmt(ann)) : pct(sumPct(ann), 2) + ' NAV', '', ann.length + ' đợt');
+  if (wait.length) box('Đang chờ về', full ? vndFull(sumAmt(wait)) : pct(sumPct(wait), 2) + ' NAV', '', wait.length + ' đợt');
+  document.getElementById('divNote').textContent = 'Cổ tức tiền mặt sau thuế 5% theo số cổ phiếu đang giữ. "Ước tính" lặp lại đợt trả của năm trước (chưa công bố, có thể thay đổi). Cột theo tháng ngày GDKHQ.';
+  // cột theo tháng (12 tháng tới)
+  const host = document.getElementById('divBars'); host.replaceChildren();
+  const now = new Date(), months = [];
+  for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() + i, 1); months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+  const val = r => full ? (r.amt || 0) : (r.pctNav || 0);
+  const by = months.map(mk => ({ mk, a: fut.filter(r => r.status === 'Đã công bố' && (r.ex || '').slice(0, 7) === mk), e: fut.filter(r => r.status === 'Ước tính' && (r.ex || '').slice(0, 7) === mk) }));
+  by.forEach(b => { b.va = b.a.reduce((s, r) => s + val(r), 0); b.ve = b.e.reduce((s, r) => s + val(r), 0); });
+  const cA = css('--good'), cE = mix(css('--mid'), css('--good'), 0.45);
+  legend(document.getElementById('divLegend'), [{ name: 'Đã công bố', color: cA }, { name: 'Ước tính', color: cE }]);
+  const fmtV = v => full ? vnd(v) : pct(v, 2);
+  const W = host.clientWidth || 700, Ht = 200, m = { l: 56, r: 10, t: 14, b: 26 };
+  const hi = Math.max(...by.map(b => b.va + b.ve), 0) || 1, ticks = niceTicks(0, hi, 3), top = ticks[ticks.length - 1];
+  const Y = v => m.t + (top - v) / top * (Ht - m.t - m.b), band = (W - m.l - m.r) / 12, bw = Math.min(34, band * 0.6);
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${Ht}`, height: Ht, role: 'img', 'aria-label': 'Cổ tức dự kiến theo tháng' });
+  const muted = css('--muted');
+  ticks.forEach(v => {
+    svg.appendChild(sv('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v ? css('--grid') : css('--axis'), 'stroke-dasharray': v ? '3 4' : 'none' }));
+    const t = sv('text', { x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: muted }); t.textContent = fmtV(v); svg.appendChild(t);
+  });
+  by.forEach((b, i) => {
+    const x = m.l + band * i + (band - bw) / 2, g = sv('g');
+    if (b.va) g.appendChild(sv('rect', { x, y: Y(b.va), width: bw, height: Y(0) - Y(b.va), rx: 3, fill: cA }));
+    if (b.ve) g.appendChild(sv('rect', { x, y: Y(b.va + b.ve), width: bw, height: Y(b.va) - Y(b.va + b.ve), rx: 3, fill: cE }));
+    const [yy, mo] = b.mk.split('-');
+    const lt = sv('text', { x: x + bw / 2, y: Ht - 8, 'text-anchor': 'middle', 'font-size': 11, fill: muted }); lt.textContent = 'T' + (+mo) + '/' + yy.slice(2); g.appendChild(lt);
+    if (b.va + b.ve) {
+      const vt = sv('text', { x: x + bw / 2, y: Y(b.va + b.ve) - 4, 'text-anchor': 'middle', 'font-size': 10.5, fill: css('--ink-2'), 'font-weight': 600 }); vt.textContent = fmtV(b.va + b.ve); g.appendChild(vt);
+      const tt = sv('title'); tt.textContent = 'Tháng ' + (+mo) + '/' + yy + ': ' + [...b.a, ...b.e].map(r => r.code + ' ' + fmtV(val(r)) + (r.status === 'Ước tính' ? ' (ước tính)' : '')).join(', '); g.appendChild(tt);
+    }
+    svg.appendChild(g);
+  });
+  host.appendChild(svg);
+  // bảng sự kiện
+  const t = document.getElementById('divTable'); t.replaceChildren();
+  const cols = ['Mã', 'Trạng thái', 'Loại', 'GDKHQ', 'Ngày trả', 'Mức', full ? 'Nhận (sau thuế)' : '% NAV'];
+  const h = el('tr', { class: 'hd' }); cols.forEach(c => h.appendChild(el('th', {}, c))); t.appendChild(h);
+  const order = { 'Chờ về': 0, 'Đã công bố': 1, 'Ước tính': 2 };
+  C.slice().sort((a, b) => (order[a.status] - order[b.status]) || ((a.ex || '') < (b.ex || '') ? -1 : 1)).forEach(r => {
+    const tr = el('tr'), isCash = /tiền/i.test(r.type);
+    tr.appendChild(el('td', { style: 'font-weight:650' }, r.code));
+    const st = el('td'); st.appendChild(el('span', { class: 'tag ' + (r.status === 'Chờ về' ? 'div' : r.status === 'Đã công bố' ? 'held' : 'sell') }, r.status)); tr.appendChild(st);
+    tr.appendChild(el('td', { class: 'muted' }, r.type));
+    tr.appendChild(el('td', {}, r.ex ? fmtD(r.ex) : '—'));
+    tr.appendChild(el('td', { class: 'muted' }, r.pay ? fmtD(r.pay) : '—'));
+    tr.appendChild(el('td', {}, r.dps == null ? '—' : isCash ? nf0.format(r.dps) + ' đ/CP' : nf2.format(r.dps) + '%'));
+    tr.appendChild(el('td', { class: isCash ? 'up' : '' }, full ? (isCash ? vnd(r.amt) : (r.amt != null ? qtyFmt(r.amt) + ' CP' : '—')) : (isCash ? pct(r.pctNav, 2) : '—')));
+    t.appendChild(tr);
+  });
+}
+
+/* Rủi ro margin: tỉ lệ tài sản thực = NAV / tổng tài sản. Gọi ký quỹ khi tỉ lệ này ≤ ngưỡng (mặc định 35%).
+   Cổ phiếu giảm d%: NAV = S(1−d) + C − D, tổng TS = S(1−d) + C -> chạm ngưỡng r khi S(1−d) = D/(1−r) − C.
+   Link chia sẻ: dùng tỉ trọng (cổ phiếu / NAV, margin / NAV) nên không lộ số tiền. */
+function renderMargin() {
+  const card = document.getElementById('marginCard'), M = DATA.money;
+  let S, C, D;
+  if (DATA.full && M && M.nav) { S = M.stocks || 0; D = Math.abs(M.margin || 0); C = M.nav + D - S; }
+  else { S = DATA.holdings.reduce((a, h) => a + (h.weight || 0), 0); D = Math.abs((DATA.conc || {}).marginPct || 0); C = 1 + D - S; }
+  if (!S) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const r = DATA.marginCall || 0.35, beta = DATA.risk.beta || 1, nav = S + C - D, tot = S + C;
+  const ratio = tot ? nav / tot : 1, lev = nav ? S / nav : 0;
+  const callS = D / (1 - r) - C, dCall = D > 0 ? 1 - callS / S : null;
+  const Sm = document.getElementById('mgSum'); Sm.replaceChildren();
+  const box = (k, v, cls, note) => { const d = el('div'); d.appendChild(el('div', { class: 'k' }, k)); d.appendChild(el('div', { class: 'v' + (cls ? ' ' + cls : '') }, v)); if (note) d.appendChild(el('div', { class: 'k' }, note)); Sm.appendChild(d); };
+  box('Dư nợ margin', DATA.full ? vndFull(D) : pct(D / nav, 1) + ' NAV', D > 0 ? 'down' : '', DATA.full ? pct(D / nav, 1) + ' NAV' : '');
+  box('Tỉ lệ tài sản thực', pct(ratio, 1), ratio < r + 0.15 ? 'down' : '', 'ngưỡng gọi ký quỹ ' + pct(r, 0));
+  box('Đòn bẩy (CP / NAV)', nf2.format(lev) + '×');
+  box('CP giảm đến ngưỡng', D <= 0 ? 'Không vay' : dCall <= 0 ? 'Đã chạm' : '−' + pct(dCall, 1), D > 0 && dCall < 0.25 ? 'down' : 'up',
+    D > 0 && dCall > 0 ? (dCall / beta >= 1 ? 'VN-Index khó chạm mức này (beta ' + nf2.format(beta) + ')' : '≈ VN-Index −' + pct(dCall / beta, 1) + ' (beta ' + nf2.format(beta) + ')') : '');
+  document.getElementById('mgNote').textContent = 'Tỉ lệ tài sản thực = NAV / (cổ phiếu + tiền + tiền chờ về). Kịch bản: cổ phiếu giảm = VN-Index giảm × beta (' + nf2.format(beta) + '), tiền và dư nợ giữ nguyên. Ngưỡng gọi ký quỹ ' + pct(r, 0) + ' (đổi bằng thuộc tính MARGIN_CALL_RATIO). Chỉ là mô phỏng, không phải dự báo.';
+  const t = document.getElementById('mgTable'); t.replaceChildren();
+  const h = el('tr', { class: 'hd' }); ['VN-Index', 'Cổ phiếu (theo beta)', 'NAV thay đổi', 'NAV còn', 'Tỉ lệ tài sản thực', 'Cổ phiếu (beta 1)', 'NAV (beta 1)'].forEach(c => h.appendChild(el('th', {}, c))); t.appendChild(h);
+  [-0.05, -0.1, -0.2, -0.3].forEach(x => {
+    const row = el('tr');
+    const sim = b => { const s2 = S * (1 + x * b), n2 = s2 + C - D; return { s: x * b, dn: n2 / nav - 1, n2, rt: (s2 + C) > 0 ? n2 / (s2 + C) : 0 }; };
+    const a = sim(beta), o = sim(1);
+    row.appendChild(el('td', { style: 'font-weight:650' }, spct(x, 0)));
+    row.appendChild(el('td', { class: 'down' }, spct(a.s, 1)));
+    row.appendChild(el('td', { class: 'down' }, spct(a.dn, 1)));
+    row.appendChild(el('td', {}, DATA.full ? vnd(a.n2) : pct(a.n2 / nav, 1)));
+    const rc = el('td'); rc.appendChild(el('span', { class: 'pill ' + (a.rt <= r ? 'down' : a.rt < r + 0.1 ? 'flat' : 'up') }, pct(a.rt, 1) + (a.rt <= r ? ' · gọi KQ' : ''))); row.appendChild(rc);
+    row.appendChild(el('td', { class: 'muted' }, spct(o.s, 1)));
+    row.appendChild(el('td', { class: 'muted' }, spct(o.dn, 1)));
+    t.appendChild(row);
+  });
 }
 
 /* ---------- 5. Hiệu suất ---------- */
@@ -1099,6 +1266,20 @@ function initNav() {
   secs.forEach(s => io.observe(s));
 }
 
+/* ---------- cài như ứng dụng (chỉ khi chạy qua Cloudflare Worker, không phải trang Google) ---------- */
+function initPwa() {
+  if (!/^https:$/.test(location.protocol) || /(^|\.)google(usercontent)?\.com$/.test(location.hostname)) return;
+  const add = (tag, a) => document.head.appendChild(el(tag, a));
+  add('link', { rel: 'manifest', href: '/manifest.webmanifest' });
+  add('link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' });
+  add('link', { rel: 'icon', type: 'image/png', href: '/icon-192.png' });
+  add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+  add('meta', { name: 'apple-mobile-web-app-title', content: 'NAV' });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // khoá đã được nhớ trong cookie -> bỏ ?k khỏi thanh địa chỉ và lịch sử duyệt web
+  if (DATA.owner && /[?&]k=/.test(location.search)) history.replaceState(null, '', '/');
+}
+
 /* ---------- khởi tạo ---------- */
 function renderPeriodSeg() {
   const seg = document.getElementById('periodSeg'); seg.replaceChildren();
@@ -1106,9 +1287,9 @@ function renderPeriodSeg() {
 }
 function renderAll() {
   renderKpis(); renderInsights(); renderComp(); renderHoldings(); renderSectors(); renderPerf();
-  renderPeriodSeg(); renderCharts(sliceSeries());
-  renderPlBars(); renderIntrinsic(); renderMonthBars();
-  renderHeat(); renderPeriodTable(); renderRisk(); renderHistory(); renderChecks();
+  renderPeriodSeg(); renderBenchSeg(); renderCharts(sliceSeries());
+  renderPlBars(); renderIntrinsic(); renderDivCal(); renderMonthBars();
+  renderHeat(); renderPeriodTable(); renderRisk(); renderMargin(); renderHistory(); renderChecks();
 }
 if (!DATA) {
   document.querySelector('.wrap').replaceChildren(el('div', { class: 'empty' }, 'Không tải được dữ liệu.'));
@@ -1117,6 +1298,7 @@ if (!DATA) {
   document.getElementById('modeBadge').textContent = DATA.owner ? 'Riêng tư' : 'Chia sẻ';
   if (DATA.full) document.getElementById('eyeBtn').style.display = '';
   applyTheme(); applyEye(); renderAll(); initNav();
+  initPwa();
   let rz, lastW = innerWidth; addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rz); rz = setTimeout(renderAll, 150); });
 }
 </script>

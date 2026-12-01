@@ -105,7 +105,7 @@ Giúp mình triển khai cloudflare/worker.js lên Cloudflare bằng wrangler (c
 URL Ứng dụng web Apps Script của mình là: https://script.google.com/macros/s/<...>/exec
 ```
 
-Claude Code sẽ thay URL vào `worker.js`, chạy `npx wrangler login` (bạn đăng nhập Cloudflare trong trình duyệt) rồi `npx wrangler deploy`. Link riêng vẫn là `https://<worker>/?k=<khoá>`.
+Claude Code sẽ thay URL vào `worker.js`, chạy `npx wrangler login` (bạn đăng nhập Cloudflare trong trình duyệt) rồi `npx wrangler deploy`. Link riêng vẫn là `https://<worker>/?k=<khoá>`. Worker còn cho phép **cài web như ứng dụng**: mở link trên điện thoại → *Thêm vào màn hình chính* (iPhone: Safari → nút Chia sẻ). Mở link riêng một lần thì máy đó nhớ khoá, biểu tượng app mở thẳng bản riêng; muốn quên khoá thì mở `https://<worker>/?logout`.
 
 ---
 
@@ -121,7 +121,7 @@ Mình muốn dùng clasp để đẩy mã từ thư mục apps-script/ lên dự
 Script ID là <lấy ở Apps Script → Cài đặt dự án → ID tập lệnh>. Làm theo mục "clasp" trong CLAUDE.md.
 ```
 
-Claude Code sẽ chạy `npx @google/clasp login` (bạn đăng nhập Google trong trình duyệt), tạo `.clasp.json`, **xoá tệp `Code.gs` gộp sẵn trong bản sao** (để không trùng hàm với `Config.gs`, `Ma.gs`, `Web.gs`) rồi `clasp push`.
+Claude Code sẽ chạy `npx @google/clasp login` (bạn đăng nhập Google trong trình duyệt), tạo `.clasp.json`, **xoá tệp `Code.gs` gộp sẵn trong bản sao** (để không trùng hàm với `Config.gs`, `Ma.gs`, `Web.gs`, `Import.gs`) rồi `clasp push`.
 
 Ví dụ yêu cầu nâng cấp:
 
