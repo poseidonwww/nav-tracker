@@ -22,7 +22,7 @@ All prices come from public VNDirect APIs:
 | `apps-script/Web.gs` | `doGet` (web app), `trangWeb` (page cached 4 min in CacheService, cleared by `xoaDemWeb_`), `layDuLieuWeb` (data contract for the page), `vnIndexNow`, `benchHistory_` (VN30/VNMID) |
 | `apps-script/Import.gs` + `Import.html` | Menu 📥: import a broker statement from Excel/CSV (SheetJS in the dialog) into B/C/H of a broker sheet, skipping duplicates |
 | `apps-script/index.html` | Dashboard UI (vanilla JS + SVG charts). Data is injected as `window.__NAV__` before `</head>` |
-| `cloudflare/worker.js` + `icons.js` + `wrangler.toml` | Optional proxy that serves the page at `*.workers.dev`, with a 5-minute cache. Also serves the PWA (manifest, `sw.js`, icons) and remembers the private key in an HttpOnly cookie after `?k=` (clear with `?logout`) |
+| `cloudflare/worker.js` + `icons.js` + `wrangler.toml` | Optional proxy that serves the page at `*.workers.dev`, with a 5-minute cache. Also serves the PWA (manifest, `sw.js`, icons) `/` is ALWAYS the share view (% only). `/?k=<key>` stores the key in an HttpOnly cookie and redirects to `/rieng`, the private view (amounts); `/rieng` without the cookie falls back to the share view. Clear with `/?logout` |
 
 In the **template copy of the Sheet**, the bound Apps Script project has `Config.gs`, `Ma.gs`, `Web.gs` and `Import.gs` concatenated into one `Code.gs`, plus `index.html`, `Import.html` and a legacy unused `giacophieu.gs`.
 
