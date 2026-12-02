@@ -61,6 +61,23 @@ function alignBench_(h, dates) {
 }
 
 // VN-Index phiên gần nhất (kể cả đang giao dịch) từ VNDirect, lưu đệm 5 phút: { d: 'yyyy-MM-dd', c: điểm, prev: điểm phiên trước }
+// Giá trần / sàn của phiên gần nhất cho các mã đang giữ (VNDirect, đúng biên độ từng sàn HOSE/HNX/UPCoM). Đơn vị: đồng.
+function tranSan_(codes) {
+  if (!codes.length) return {};
+  const cache = CacheService.getScriptCache(), key = 'ceil_' + codes.slice().sort().join(',');
+  const hit = cache.get(key); if (hit) return JSON.parse(hit);
+  const out = {};
+  try {
+    const r = UrlFetchApp.fetch('https://api-finfo.vndirect.com.vn/v4/stock_prices?sort=date:desc&size=' + (codes.length * 3) + '&q=code:' + codes.join(','),
+      { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    (JSON.parse(r.getContentText()).data || []).forEach(x => {
+      if (!out[x.code] && x.ceilingPrice) out[x.code] = { d: x.date, ceil: Math.round(x.ceilingPrice * 1000), floor: Math.round(x.floorPrice * 1000) };
+    });
+    cache.put(key, JSON.stringify(out), 600);
+  } catch (e) {}
+  return out;
+}
+
 function vnIndexNow() {
   const cache = CacheService.getScriptCache(), hit = cache.get('vni');
   if (hit) return JSON.parse(hit);
@@ -159,6 +176,9 @@ function layDuLieuWeb(showMoney, owner) {
     }
     return o;
   }).sort((a, b) => (b.weight || 0) - (a.weight || 0));
+
+  // giá trần/sàn phiên hôm nay -> tô màu tím khi mã chạm trần
+  try { const ts = tranSan_(holdings.map(h => h.code)); holdings.forEach(h => { const t = ts[h.code]; if (t) { h.ceil = t.ceil; h.floorP = t.floor; } }); } catch (e) {}
 
   const sectors = ss.getSheetByName('Phân tích').getRange('H5:J20').getValues()
     .filter(r => r[0] !== '' && num(r[2]) !== null).map(r => ({ name: r[0], pct: r[2] }));

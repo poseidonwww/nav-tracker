@@ -172,6 +172,15 @@
   .pbar .now { top: 50%; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid var(--surface); }
   .pkey { display: inline-block; width: 2px; height: 10px; vertical-align: -1px; margin: 0 3px 0 6px; }
   .wcell { display: inline-flex; align-items: center; gap: 8px; }
+  /* bảng gọn: ít khoảng đệm, % NAV và thanh tỉ trọng gộp làm một */
+  .compact th { padding: 6px 7px; }
+  .compact td { padding: 6px 7px; }
+  .compact td:first-child, .compact th:first-child { padding-left: 4px; }
+  .compact .td-sub { font-size: 11px; }
+  .compact .pbar { margin-top: 5px; min-width: 64px; }
+  .wbar { display: block; min-width: 58px; padding: 3px 7px; border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums;
+    background: linear-gradient(90deg, rgba(37,99,235,.24) var(--w), var(--btn) var(--w)); }
+  .daychip { display: inline-block; min-width: 58px; padding: 3px 7px; border-radius: 6px; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
   .wtrack { width: 56px; height: 6px; border-radius: 999px; background: var(--btn); overflow: hidden; display: inline-block; }
   .wtrack i { display: block; height: 100%; border-radius: 999px; background: var(--s1); }
   .scroll { overflow-x: auto; }
@@ -297,24 +306,24 @@
   <!-- 2. Danh mục -->
   <section id="danh-muc">
     <div class="sec-h"><h2>Danh mục hiện tại</h2><span class="hint" id="holdNote"></span></div>
-    <div class="grid wide">
-      <div class="card">
-        <h3>Cổ phiếu đang nắm giữ</h3>
-        <p class="note">Bấm tiêu đề cột để sắp xếp. Giá vốn đã trừ cổ tức tiền mặt. <b>% NAV</b> = giá trị mã / NAV (tổng vượt 100% khi dùng margin). Thanh dưới giá:<i class="pkey" style="background:var(--ink-2)"></i>giá vốn<i class="pkey" style="background:#8b5cf6"></i>giá mục tiêu, chấm tròn = giá hiện tại.</p>
-        <div class="scroll"><table class="rtable hov" id="holdTable"></table></div>
-      </div>
+    <div class="card">
+      <h3>Cổ phiếu đang nắm giữ</h3>
+      <p class="note">Bấm tiêu đề cột để sắp xếp. Giá vốn đã trừ cổ tức tiền mặt. <b>% NAV</b> = giá trị mã / NAV (tổng vượt 100% khi dùng margin). Thanh dưới giá:<i class="pkey" style="background:var(--ink-2)"></i>giá vốn<i class="pkey" style="background:#8b5cf6"></i>giá mục tiêu, chấm = giá hiện tại. Hôm nay: xanh lá = tăng mạnh nhất, vàng = đứng giá, đỏ = giảm mạnh nhất, <span style="color:#8b5cf6;font-weight:650">tím = trần</span>.</p>
+      <div class="scroll"><table class="rtable hov compact" id="holdTable"></table></div>
+    </div>
+    <div class="grid two mt">
       <div class="card">
         <h3>Tỉ trọng theo mã</h3>
-        <p class="note">Tỉ trọng trong phần cổ phiếu (bảng bên cạnh tính trên NAV). Rê chuột hoặc chạm để xem chi tiết.</p>
+        <p class="note">Tỉ trọng trong phần cổ phiếu (bảng trên tính trên NAV). Rê chuột hoặc chạm để xem chi tiết.</p>
         <div id="codeDonut" class="donut-center"></div>
         <div class="dlegend cols2" id="codeLegend"></div>
         <table class="kv" id="concTable" style="margin-top:12px"></table>
       </div>
-    </div>
-    <div class="card mt">
-      <h3>Lãi/lỗ từng mã đang giữ</h3>
-      <p class="note">Đã gồm cổ tức tiền mặt, so với giá vốn. Độ dài thanh theo % lãi/lỗ; số trong ngoặc là tỉ trọng.</p>
-      <div class="chart" id="plBars"></div>
+      <div class="card">
+        <h3>Lãi/lỗ từng mã đang giữ</h3>
+        <p class="note">Đã gồm cổ tức tiền mặt, so với giá vốn. Độ dài thanh theo % lãi/lỗ; số trong ngoặc là tỉ trọng.</p>
+        <div class="chart" id="plBars"></div>
+      </div>
     </div>
     <div class="card mt">
       <h3>Giá trị nội tại của NAV (định giá theo giá mục tiêu)</h3>
@@ -752,6 +761,14 @@ const tdSub = (main, subText, cls) => { const c = el('td', cls ? { class: cls } 
 const codeCell = (code, sector) => { const c = el('td'); c.appendChild(el('span', { class: 'code' }, code)); if (sector) c.appendChild(el('div', { class: 'td-sub' }, sector)); return c; };
 
 /* ---------- 3. Danh mục ---------- */
+/* Màu ô "Hôm nay": vàng ở 0 → xanh lá ở mức tăng cao nhất, → đỏ ở mức giảm sâu nhất trong danh mục; trần = tím */
+function dayColor(v, max, min, atCeil) {
+  if (atCeil) return 'rgb(139,92,246)';
+  const Y = '#facc15', G = '#16a34a', R = '#dc2626';
+  if (v > 0) return mix(Y, G, max > 0 ? Math.min(1, v / max) : 1);
+  if (v < 0) return mix(Y, R, min < 0 ? Math.min(1, v / min) : 1);
+  return mix(Y, Y, 0);
+}
 /* Ô giá + thanh nhỏ: vạch xám = giá vốn (đã trừ cổ tức), vạch tím = giá mục tiêu, chấm = giá hiện tại.
    Giá vốn suy ra từ % lãi/lỗ nên dùng được cả ở link chia sẻ (không lộ số tiền). */
 function priceCell(x) {
@@ -779,14 +796,19 @@ function renderHoldings() {
   const maxW = Math.max(...H.map(x => x.weight || 0), 0.01);
   const cols = [
     { h: 'Mã', key: x => x.code, cell: x => codeCell(x.code, x.sector) },
-    { h: '% NAV', key: x => x.weight, cell: x => { const c = el('td'); const w = el('span', { class: 'wcell' }); const tr = el('span', { class: 'wtrack' }); tr.appendChild(el('i', { style: 'width:' + Math.round(100 * (x.weight || 0) / maxW) + '%' })); w.appendChild(tr); w.appendChild(document.createTextNode(pct(x.weight, 1))); c.appendChild(w); return c; } }
+    { h: '% NAV', key: x => x.weight, cell: x => { const c = el('td'); c.appendChild(el('span', { class: 'wbar', style: '--w:' + Math.round(100 * (x.weight || 0) / maxW) + '%' }, pct(x.weight, 1))); return c; } }
   ];
   if (full) {
     cols.push({ h: 'Giá trị', key: x => x.value, cell: x => tdSub(vnd(x.value), qtyFmt(x.qty) + ' cp') });
     cols.push({ h: 'Giá vốn', key: x => x.cost, cell: x => tdSub(x.cost == null ? '—' : nf0.format(x.cost), x.div && x.costRaw ? 'trước CT ' + nf0.format(x.costRaw) : '') });
   }
   cols.push({ h: 'Giá', key: x => x.price, cell: x => priceCell(x) });
-  cols.push({ h: 'Hôm nay', key: x => x.day, cell: x => td(arrow(x.day) + spct(x.day), dirClass(x.day)) });
+  const notCeil = H.filter(x => !(x.ceil && x.price && x.price >= x.ceil));
+  const dayMax = Math.max(0, ...notCeil.map(x => x.day || 0)), dayMin = Math.min(0, ...notCeil.map(x => x.day || 0));
+  cols.push({ h: 'Hôm nay', key: x => x.day, cell: x => { const c = el('td'); if (x.day == null) { c.textContent = '—'; return c; }
+    const atCeil = x.ceil && x.price && x.price >= x.ceil;
+    const bg = dayColor(x.day, dayMax, dayMin, atCeil);
+    c.appendChild(el('span', { class: 'daychip', style: 'background:' + bg + ';color:' + (lum(bg) > 0.45 ? '#1f2937' : '#fff'), title: atCeil ? 'Giá trần ' + nf0.format(x.ceil) : '' }, spct(x.day))); return c; } });
   cols.push({ h: 'Lãi/lỗ', key: x => x.totPct ?? x.unrlPct, cell: x => { const tp = x.totPct ?? x.unrlPct; return tdSub(pill(tp, spct(tp, 1)), full && x.tot != null ? vnd(x.tot, true) + ' đ' : ''); } });
   cols.push({ h: 'Đến mục tiêu', key: x => x.upside, cell: x => tdSub(x.upside == null ? '—' : spct(x.upside, 1), x.target ? 'MT ' + nf0.format(x.target) : '') });
   sortableTable(document.getElementById('holdTable'), cols, H, holdSort, renderHoldings);
