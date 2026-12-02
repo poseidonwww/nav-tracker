@@ -46,6 +46,7 @@
       <label>Ghi có / tiền vào</label><select id="cIn"></select>
       <label>Ghi nợ / tiền ra</label><select id="cOut"></select>
     </div>
+    <div class="row"><label>Số dư (tuỳ chọn, để đối chiếu)</label><select id="cBal"></select></div>
     <h4>Xem trước <span class="muted" id="sum"></span></h4>
     <div class="box"><table id="prev"></table></div>
     <div class="row" style="margin-top:12px"><button id="go" disabled>Nhập vào sheet</button><span class="muted" id="hint"></span></div>
@@ -53,7 +54,7 @@
   <div class="msg" id="msg"></div>
 
 <script>
-let grid = [], hdrRow = 0, wb = null, parsed = [];
+let grid = [], hdrRow = 0, dataStart = 1, wb = null, parsed = [], fileEnd = null;
 const $ = id => document.getElementById(id);
 const say = (t, cls) => { const m = $('msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); m.style.display = 'block'; };
 
@@ -82,7 +83,16 @@ function loadSheet(name) {
   // dòng tiêu đề: dòng đầu tiên có cả "ngày" và "nội dung/diễn giải/mô tả/ghi chú"
   hdrRow = grid.findIndex((r, i) => i < 40 && r.some(c => /ngày|ngay|date/i.test(c)) && r.some(c => /nội dung|noi dung|diễn giải|dien giai|mô tả|mo ta|ghi chú|ghi chu|description/i.test(c)));
   if (hdrRow < 0) hdrRow = 0;
-  const H = grid[hdrRow].map((h, i) => (String(h).trim() || 'Cột ' + (i + 1)));
+  // Tiêu đề 2 tầng (vd. "Phát sinh" ở trên, "Tăng | Giảm" ở dưới): ghép 2 dòng thành tên cột
+  const top = grid[hdrRow].map(h => String(h).trim()), next = (grid[hdrRow + 1] || []).map(h => String(h).trim());
+  const twoRow = next.some(c => c) && !next.some(c => toDate(c)) && next.filter(c => c).every(c => !/^[-\d.,() ]+$/.test(c));
+  let carry = '';
+  const H = top.map((h, i) => {
+    if (h) carry = h;
+    const name = twoRow && next[i] ? ((h || carry) + ' ' + next[i]).trim() : h;
+    return name || 'Cột ' + (i + 1);
+  });
+  dataStart = hdrRow + (twoRow ? 2 : 1);
   const fill = (id, re, none) => {
     const s = $(id); s.innerHTML = '';
     if (none) s.appendChild(new Option('— không có —', ''));
@@ -94,12 +104,13 @@ function loadSheet(name) {
   fill('cAmt', /phát sinh|phat sinh|số tiền|so tien|amount/i, true);
   fill('cIn', /ghi có|ghi co|tiền vào|tien vao|phát sinh tăng|tăng|credit/i, true);
   fill('cOut', /ghi nợ|ghi no|tiền ra|tien ra|phát sinh giảm|giảm|debit/i, true);
-  const two = $('cIn').value !== '' && $('cOut').value !== '' && $('cAmt').value === '';
+  fill('cBal', /số dư|so du|balance/i, true);
+  const two = $('cIn').value !== '' && $('cOut').value !== '' && $('cIn').value !== $('cOut').value;
   document.querySelector('input[name=mode][value=' + (two ? 'two' : 'one') + ']').checked = true;
   $('mapBox').style.display = '';
   preview();
 }
-['cDate', 'cNote', 'cAmt', 'cIn', 'cOut'].forEach(id => $(id).addEventListener('change', preview));
+['cDate', 'cNote', 'cAmt', 'cIn', 'cOut', 'cBal'].forEach(id => $(id).addEventListener('change', preview));
 document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', preview));
 
 function toDate(v) {
@@ -123,10 +134,11 @@ function toNum(v) {
 }
 function preview() {
   const cD = +$('cDate').value, cN = +$('cNote').value, two = document.querySelector('input[name=mode]:checked').value === 'two';
-  const cA = $('cAmt').value, cI = $('cIn').value, cO = $('cOut').value;
-  parsed = [];
-  grid.slice(hdrRow + 1).forEach(r => {
+  const cA = $('cAmt').value, cI = $('cIn').value, cO = $('cOut').value, cB = $('cBal').value;
+  parsed = []; fileEnd = null;
+  grid.slice(dataStart).forEach(r => {
     const d = toDate(r[cD]); if (!d) return;
+    if (cB !== '' && String(r[+cB]).trim() !== '') fileEnd = toNum(r[+cB]);
     const amt = two ? (cI !== '' ? Math.abs(toNum(r[+cI])) : 0) - (cO !== '' ? Math.abs(toNum(r[+cO])) : 0) : (cA !== '' ? toNum(r[+cA]) : 0);
     if (!amt) return;
     parsed.push([d, amt, String(r[cN] || '').trim()]);
@@ -140,14 +152,17 @@ function preview() {
     t.appendChild(tr);
   });
   const inn = parsed.filter(p => p[1] > 0).reduce((a, p) => a + p[1], 0), out = parsed.filter(p => p[1] < 0).reduce((a, p) => a + p[1], 0);
-  $('sum').textContent = parsed.length + ' dòng · vào ' + fmt(inn) + ' · ra ' + fmt(out) + (parsed.length > 200 ? ' (hiện 200 dòng đầu)' : '');
+  $('sum').textContent = parsed.length + ' dòng · vào ' + fmt(inn) + ' · ra ' + fmt(out) + (fileEnd != null ? ' · số dư cuối trong file ' + Math.round(fileEnd).toLocaleString('vi-VN') : '') + (parsed.length > 200 ? ' (hiện 200 dòng đầu)' : '');
   $('go').disabled = !parsed.length;
   $('hint').textContent = parsed.length ? 'Sẽ ghi vào sheet "' + $('target').value + '"' : 'Chưa đọc được dòng nào — kiểm tra lại các cột.';
 }
 $('go').addEventListener('click', () => {
   $('go').disabled = true; say('Đang ghi…');
   google.script.run.withSuccessHandler(r => {
-    say('Đã thêm ' + r.added + ' dòng mới · bỏ qua ' + r.dup + ' dòng đã có' + (r.bad ? ' · ' + r.bad + ' dòng không hợp lệ' : '') + '. Giá vốn và báo cáo sẽ tự cập nhật trong vài phút (hoặc 📈 NAV → Tính lại giá vốn).', 'ok');
+    const bal = r.balance != null ? ' Số dư tiền trong sheet: ' + r.balance.toLocaleString('vi-VN') + ' đ' : '';
+    const ok = fileEnd == null || r.balance == null || Math.abs(r.balance - fileEnd) < 1;
+    const chk = fileEnd == null || r.balance == null ? '' : ok ? ' ✓ khớp số dư cuối trên sao kê.' : ' ⚠ khác số dư cuối trên sao kê (' + Math.round(fileEnd).toLocaleString('vi-VN') + ' đ): sao kê có thể chưa đủ từ đầu, hoặc sheet đang thiếu/thừa dòng ngoài khoảng ngày của file.';
+    say('Đã thêm ' + r.added + ' dòng mới · bỏ qua ' + r.dup + ' dòng đã có' + (r.bad ? ' · ' + r.bad + ' dòng không hợp lệ' : '') + '.' + bal + chk + ' Giá vốn và báo cáo tự cập nhật trong vài phút (hoặc 📈 NAV → Tính lại giá vốn).', ok ? 'ok' : 'err');
   }).withFailureHandler(e => { say('Lỗi: ' + e.message, 'err'); $('go').disabled = false; }).nhapSaoKe($('target').value, parsed);
 });
 </script>

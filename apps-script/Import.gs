@@ -27,11 +27,13 @@ function nhapSaoKe(sheetName, rows) {
   const cur = last > 1 ? sh.getRange(2, 1, last - 1, 8).getValues() : [];
   const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
   const keyOf = (d, amt, note) => d + '|' + Math.round(Number(amt) || 0) + '|' + norm(note);
-  const seen = new Set();
+  // Đếm số lần mỗi dòng đã có: sao kê có thể có 2 dòng giống hệt nhau trong cùng ngày (vd. 2 lần thu phí 489 đ),
+  // nên chỉ thêm phần dư ra so với sheet chứ không bỏ hết các dòng trùng.
+  const have = {};
   let lastRow = 1;
   cur.forEach((r, i) => {
     if (r[1] instanceof Date || r[2] !== '' || r[7] !== '') lastRow = i + 2;
-    if (r[1] instanceof Date) seen.add(keyOf(Utilities.formatDate(r[1], TZ, 'yyyy-MM-dd'), r[2], r[7]));
+    if (r[1] instanceof Date) { const k = keyOf(Utilities.formatDate(r[1], TZ, 'yyyy-MM-dd'), r[2], r[7]); have[k] = (have[k] || 0) + 1; }
   });
   const add = [];
   let dup = 0, bad = 0;
@@ -39,8 +41,7 @@ function nhapSaoKe(sheetName, rows) {
     const d = String(r[0] || ''), amt = Number(r[1]);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !isFinite(amt) || amt === 0) { bad++; return; }
     const k = keyOf(d, amt, r[2]);
-    if (seen.has(k)) { dup++; return; }
-    seen.add(k);
+    if (have[k] > 0) { have[k]--; dup++; return; }
     add.push([new Date(d + 'T00:00:00+07:00'), Math.round(amt), norm(r[2])]);
   });
   add.sort((a, b) => a[0] - b[0]);
@@ -54,5 +55,9 @@ function nhapSaoKe(sheetName, rows) {
     if (!sh.getRange(2, 1).getFormula()) sh.getRange(start, 1, add.length, 1).setValue(sheetName);
   }
   xoaDemWeb_();
-  return { added: add.length, dup, bad };
+  // Số dư tiền của sheet sau khi nhập, để đối chiếu với "Số dư cuối kỳ" trên sao kê
+  SpreadsheetApp.flush();
+  const n = Math.max(sh.getLastRow() - 1, 1);
+  const balance = sh.getRange(2, 3, n, 1).getValues().reduce((s, r) => s + (Number(r[0]) || 0), 0);
+  return { added: add.length, dup, bad, balance: Math.round(balance) };
 }
