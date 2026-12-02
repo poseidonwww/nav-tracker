@@ -146,6 +146,9 @@ function layDuLieuWeb(showMoney, owner) {
     const buy = num(r[3]);
     const p = { code: r[0], sector: r[1] || '', held: (num(r[8]) || 0) > 0,
       pct: num(r[16]), divPct: buy ? (num(r[14]) || 0) / buy : null };
+    // đóng góp vào tổng lãi/lỗ, tính theo % vốn ròng (link chia sẻ không lộ số tiền)
+    const inv0 = num(top[3][4]);
+    p.contrib = inv0 ? (num(r[15]) || 0) / inv0 : null;
     if (showMoney) Object.assign(p, { buy, realized: num(r[7]), unrl: num(r[11]), div: num(r[14]), total: num(r[15]) });
     perf.push(p);
   });
@@ -195,6 +198,25 @@ function layDuLieuWeb(showMoney, owner) {
     idx: vnIndexNow(),
     marginCall: Number(props_().getProperty('MARGIN_CALL_RATIO')) || 0.35
   };
+
+  // Lãi/lỗ tách theo nguồn, tính theo % vốn ròng đã nạp (cả hai link); "khác" = phí, thuế, lãi vay, lãi gửi...
+  {
+    const inv = num(top[3][4]), prof = num(top[2][8]), real = num(llTot[0]) || 0, unrl = num(llTot[4]) || 0, dv = num(llTot[7]) || 0;
+    if (inv) out.brk = { unrl: unrl / inv, real: real / inv, div: dv / inv, other: (prof - real - unrl - dv) / inv, total: prof / inv };
+  }
+
+  // Cổ tức tiền mặt đã nhận (sao kê, loại "Cổ tức"), 24 tháng gần nhất. Link chia sẻ: chỉ % NAV.
+  {
+    const sk = ss.getSheetByName('Tổng hợp sao kê');
+    const from = Utilities.formatDate(new Date(Date.now() - 730 * 86400000), TZ, 'yyyy-MM-dd');
+    out.divRecv = sk.getRange(2, 1, Math.max(sk.getLastRow() - 1, 1), 9).getValues()
+      .filter(r => r[1] instanceof Date && r[3] === 'Cổ tức' && iso(r[1]) >= from)
+      .map(r => {
+        const amt = num(r[2]) || 0, o = { d: iso(r[1]), code: r[4] || r[8] || '' };
+        if (showMoney) o.amt = amt; else o.pct = navNow ? amt / navNow : null;
+        return o;
+      });
+  }
 
   // Chỉ số so sánh thêm: VN30, VN-Midcap (cùng ngày với chuỗi NAV)
   try {
