@@ -345,9 +345,9 @@
   section#hieu-suat, .nav a[data-tab="hieu-suat"] { --tc: #7c3aed; --tc-ink: #5b21b6; }
   section#lich-su,   .nav a[data-tab="lich-su"]   { --tc: #475569; --tc-ink: #334155; }
   section.tab, .nav a { --tc-bg: color-mix(in srgb, var(--tc) 10%, transparent); --tc-soft: color-mix(in srgb, var(--tc) 5%, var(--surface)); }
-  :root[data-theme="dark"] section.tab, :root[data-theme="dark"] .nav a { --tc-ink: color-mix(in srgb, var(--tc) 28%, #fff); --tc-bg: color-mix(in srgb, var(--tc) 20%, transparent); --tc-soft: color-mix(in srgb, var(--tc) 9%, var(--surface)); }
+  :root[data-theme="dark"] section:is(#tong-quan,#danh-muc,#co-tuc,#hieu-suat,#lich-su,#cap-nhat), :root[data-theme="dark"] .nav a[data-tab] { --tc-ink: color-mix(in srgb, var(--tc) 28%, #fff); --tc-bg: color-mix(in srgb, var(--tc) 20%, transparent); --tc-soft: color-mix(in srgb, var(--tc) 9%, var(--surface)); }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) section.tab, :root:not([data-theme="light"]) .nav a { --tc-ink: color-mix(in srgb, var(--tc) 28%, #fff); --tc-bg: color-mix(in srgb, var(--tc) 20%, transparent); --tc-soft: color-mix(in srgb, var(--tc) 9%, var(--surface)); }
+    :root:not([data-theme="light"]) section:is(#tong-quan,#danh-muc,#co-tuc,#hieu-suat,#lich-su,#cap-nhat), :root:not([data-theme="light"]) .nav a[data-tab] { --tc-ink: color-mix(in srgb, var(--tc) 28%, #fff); --tc-bg: color-mix(in srgb, var(--tc) 20%, transparent); --tc-soft: color-mix(in srgb, var(--tc) 9%, var(--surface)); }
   }
   /* thanh tab */
   .nav a { font-size: 15px; font-weight: 600; padding: 8px 13px; display: inline-flex; align-items: center; gap: 7px; border-radius: 10px; }
@@ -410,6 +410,46 @@
   .upd-prev .sum b { color: var(--ink); }
   .upd-prev table { font-size: 12.5px; }
   .upd-prev td.note2 { text-align: left; white-space: normal; color: var(--ink-2); }
+
+  /* ---- điện thoại: thanh tab cố định dưới đáy như app, đầu trang gọn ---- */
+  @media (max-width: 640px) {
+    .top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--page); }
+    .top-in { flex-wrap: nowrap; padding: 8px 12px; gap: 10px; }
+    .brand .sub { white-space: nowrap; font-size: 11.5px; }
+    .logo { width: 30px; height: 30px; }
+    .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; order: 0; width: auto; margin: 0; gap: 2px; overflow: visible;
+           padding: 5px 6px calc(5px + env(safe-area-inset-bottom)); display: flex !important;
+           background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
+           border-top: 1px solid var(--card-border); box-shadow: 0 -6px 20px rgba(0,0,0,.08); }
+    .nav a { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px 5px !important; font-size: 0 !important;
+             border-radius: 12px; box-shadow: none !important; color: var(--muted); -webkit-tap-highlight-color: transparent; }
+    .nav a::after { content: attr(data-s); font-size: 10.5px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .nav a svg { width: 22px !important; height: 22px !important; }
+    .nav a.on { color: var(--tc-ink); background: var(--tc-bg); }
+    .nav a.on::after { font-weight: 700; }
+    .wrap { padding-bottom: calc(86px + env(safe-area-inset-bottom)) !important; }
+    /* ô số liệu cổ tức: 2 cột */
+    .iv-sum { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .iv-sum > div { padding: 9px 11px; }
+    .iv-sum .k { font-size: 12px; }
+    .iv-sum .v { font-size: 17px; }
+    /* bảng lợi nhuận theo kỳ & rủi ro: vừa khít màn hình */
+    #periodTable, #riskTable { width: 100%; font-size: 13px; }
+    #periodTable th, #periodTable td, #riskTable th, #riskTable td { padding: 8px 4px; }
+    #periodTable td:first-child, #riskTable td:first-child { white-space: normal; text-align: left; }
+    #periodTable .td-sub { font-size: 11px; }
+  }
+  /* lịch cổ tức trên điện thoại: mỗi đợt 2 dòng — mã · GDKHQ · nhận / trạng thái · ngày trả · mức */
+  @media (max-width: 680px) {
+    #divTable.compact.rtable tr { grid-template-columns: 1fr 1fr 1fr; grid-template-areas: "code ex amt" "st pay dps"; gap: 6px 10px; }
+    #divTable td.dc-code { grid-area: code; font-size: 15px; }
+    #divTable td.dc-st { grid-area: st; text-align: left; }
+    #divTable td.dc-st::before { content: none; }
+    #divTable td.dc-ex { grid-area: ex; } #divTable td.dc-pay { grid-area: pay; } #divTable td.dc-dps { grid-area: dps; }
+    #divTable td.dc-amt { grid-area: amt; font-weight: 650; }
+    #divTable td.dc-type { display: none; }
+    #divTable td { white-space: nowrap; overflow-wrap: normal; }
+  }
 </style>
 </head>
 <body>
@@ -423,12 +463,12 @@
       </div>
     </div>
     <nav class="nav" id="nav" role="tablist">
-      <a href="#tong-quan" data-tab="tong-quan">Tổng quan</a>
-      <a href="#danh-muc" data-tab="danh-muc">Danh mục</a>
-      <a href="#co-tuc" data-tab="co-tuc" id="navDiv">Cổ tức</a>
-      <a href="#hieu-suat" data-tab="hieu-suat">Hiệu suất &amp; rủi ro</a>
-      <a href="#lich-su" data-tab="lich-su" id="navHist">Lịch sử</a>
-      <a href="#cap-nhat" data-tab="cap-nhat" id="navUpd" style="display:none">Cập nhật</a>
+      <a href="#tong-quan" data-tab="tong-quan" data-s="Tổng quan">Tổng quan</a>
+      <a href="#danh-muc" data-tab="danh-muc" data-s="Danh mục">Danh mục</a>
+      <a href="#co-tuc" data-tab="co-tuc" data-s="Cổ tức" id="navDiv">Cổ tức</a>
+      <a href="#hieu-suat" data-tab="hieu-suat" data-s="Hiệu suất">Hiệu suất &amp; rủi ro</a>
+      <a href="#lich-su" data-tab="lich-su" data-s="Lịch sử" id="navHist">Lịch sử</a>
+      <a href="#cap-nhat" data-tab="cap-nhat" data-s="Cập nhật" id="navUpd" style="display:none">Cập nhật</a>
     </nav>
     <div class="actions">
       <button class="icon-btn" id="eyeBtn" type="button" title="Ẩn/hiện số tiền" style="display:none"></button>
@@ -1393,7 +1433,8 @@ function renderDivCal() {
       el('td', { class: 'muted' }, r.type), el('td', {}, r.ex ? fmtD(r.ex) : '—'), el('td', { class: 'muted' }, r.pay ? fmtD(r.pay) : '—'),
       el('td', {}, r.dps == null ? '—' : isCash ? nf0.format(r.dps) + ' đ/CP' : nf2.format(r.dps) + '%'),
       el('td', { class: isCash ? 'up' : '' }, full ? (isCash ? vnd(r.amt) : (r.amt != null ? qtyFmt(r.amt) + ' CP' : '—')) : (isCash ? pct(r.pctNav, 2) : '—'))];
-    cells.forEach((c, i) => { c.setAttribute('data-label', cols[i]); tr.appendChild(c); });
+    const dk = ['code', 'st', 'type', 'ex', 'pay', 'dps', 'amt'];
+    cells.forEach((c, i) => { c.setAttribute('data-label', cols[i]); c.classList.add('dc-' + dk[i]); tr.appendChild(c); });
     t.appendChild(tr);
   });
 }
