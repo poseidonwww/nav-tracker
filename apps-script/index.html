@@ -603,6 +603,12 @@
         <div class="chart" id="ddChart"></div>
       </div>
     </div>
+    <div class="card mt" id="mwrCard">
+      <h3>Lãi kép MWR/năm so với mua VN-Index</h3>
+      <p class="note" id="mwrNote">Lãi kép mỗi năm tính theo dòng tiền thật (lúc nào nạp, rút bao nhiêu), tại từng thời điểm kể từ khi bắt đầu. "Mua VN-Index" = giả định mỗi lần nạp tiền đều đem mua chỉ số, lần rút thì bán ra — cùng số tiền, cùng ngày. Chỉ vẽ từ 3 tháng sau lần nạp đầu (sớm hơn thì quy ra năm bị phóng đại).</p>
+      <div class="legend" id="mwrLegend"></div>
+      <div class="chart" id="mwrChart"></div>
+    </div>
     <div class="card mt">
       <h3>Lợi nhuận từng tháng: danh mục so với VN-Index</h3>
       <p class="note" id="monthNote">Theo NAV/đơn vị (TWR). Rê chuột vào từng tháng để xem chênh lệch.</p>
@@ -1325,6 +1331,17 @@ function renderCharts(sl) {
   legend(document.getElementById('mainLegend'), mainSeries.map(s => ({ name: s.name === 'Danh mục' ? 'Danh mục (TWR)' : s.name, color: s.color })));
   lineChart(document.getElementById('mainChart'), { x, tipDate, includeZero: true, label: 'Lợi nhuận đầu tư so với chỉ số', yFmt: v => spct(v, 1),
     series: mainSeries, extraTip: i => benchOn.VNINDEX ? 'Hơn/kém VN-Index: ' + pts(P[i] - B[i]) : '' });
+  // MWR/năm theo thời gian (mảng song song với DATA.series; điểm tạm tính trong phiên = số trên thẻ đầu trang)
+  const MW = DATA.mwrSeries, mwrCard = document.getElementById('mwrCard');
+  if (MW && MW.p && MW.p.some(v => v != null)) {
+    mwrCard.style.display = '';
+    const live = allSeries().length > DATA.series.length;
+    const mp = MW.p.concat(live ? [DATA.mwr.p] : []).slice(off), mb = MW.b.concat(live ? [DATA.mwr.b] : []).slice(off);
+    legend(document.getElementById('mwrLegend'), [{ name: 'Danh mục (MWR/năm)', color: c1 }, { name: 'Mua VN-Index cùng dòng tiền', color: c2 }]);
+    lineChart(document.getElementById('mwrChart'), { x, tipDate, includeZero: true, label: 'Lãi kép MWR/năm so với mua VN-Index', yFmt: v => spct(v, 1),
+      series: [{ name: 'Danh mục', color: c1, values: mp, area: true }, { name: 'Mua VN-Index', color: c2, values: mb }],
+      extraTip: i => mp[i] != null && mb[i] != null ? 'Hơn/kém VN-Index: ' + pts(mp[i] - mb[i]) + '/năm' : '' });
+  } else mwrCard.style.display = 'none';
   legend(document.getElementById('ddLegend'), [{ name: 'Danh mục', color: c1 }, { name: 'VN-Index', color: c2 }]);
   lineChart(document.getElementById('ddChart'), { x, tipDate, includeZero: true, label: 'Sụt giảm từ đỉnh', yFmt: v => pct(v, 1),
     series: [{ name: 'Danh mục', color: c1, values: drawdowns(sl.map(p => p.u)), area: true }, { name: 'VN-Index', color: c2, values: drawdowns(sl.map(p => p.i)) }] });
@@ -1895,7 +1912,7 @@ const SVGI = {
 };
 const svgIcon = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (SVGI[k] || SVGI.grid) + '</svg>';
 const TAB_ICON = { 'tong-quan': 'grid', 'danh-muc': 'brief', 'co-tuc': 'coin', 'hieu-suat': 'trend', 'lich-su': 'clock', 'cap-nhat': 'edit' };
-const CARD_ICON = [[/nhập sao kê/i, 'upload'], [/dư nợ margin/i, 'warn'], [/chờ về/i, 'clock'], [/đến từ đâu/i, 'pie'], [/điểm nhanh/i, 'zap'], [/cơ cấu/i, 'layers'], [/đang nắm giữ/i, 'table'], [/phân bổ/i, 'pie'], [/nội tại/i, 'target'],
+const CARD_ICON = [[/lãi kép mwr/i, 'trend'], [/nhập sao kê/i, 'upload'], [/dư nợ margin/i, 'warn'], [/chờ về/i, 'clock'], [/đến từ đâu/i, 'pie'], [/điểm nhanh/i, 'zap'], [/cơ cấu/i, 'layers'], [/đang nắm giữ/i, 'table'], [/phân bổ/i, 'pie'], [/nội tại/i, 'target'],
   [/thu nhập cổ tức/i, 'coin'], [/đã nhận/i, 'bars'], [/dự kiến/i, 'cal'], [/lịch cổ tức/i, 'cal'], [/vốn đã nạp|nav/i, 'line'], [/lãi\/lỗ tích/i, 'line'],
   [/twr|lợi nhuận đầu tư/i, 'trend'], [/sụt giảm/i, 'down'], [/từng tháng/i, 'heat'], [/theo kỳ/i, 'cal'], [/margin/i, 'warn'], [/rủi ro/i, 'warn'],
   [/hiệu suất từng mã/i, 'table'], [/kiểm tra/i, 'check']];

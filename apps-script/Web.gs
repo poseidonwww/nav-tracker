@@ -155,11 +155,16 @@ function layDuLieuWeb(showMoney, owner) {
   const navSh = ss.getSheetByName('NAV');
   const nv = navSh.getRange(2, 1, Math.max(navSh.getLastRow() - 1, 1), 6).getValues()
     .filter(r => r[0] instanceof Date && num(r[4]) !== null && num(r[5]) !== null);
+  let out_mwr = null;
   const series = nv.map(r => {
     const o = { d: iso(r[0]), u: r[4], i: r[5] };
     if (showMoney) { o.nav = num(r[2]); o.cap = capAt(o.d); }
     return o;
   });
+
+  // Lãi kép MWR/năm theo thời gian, so với "mua VN-Index cùng dòng tiền" (mỗi lần nạp mua chỉ số, rút thì bán).
+  // Chỉ trả về % (cả hai link). Mảng song song với series; null khi chưa đủ 90 ngày kể từ lần nạp đầu.
+  try { out_mwr = mwrTheoThoiGian_(ss, flows, nv, iso, num); } catch (e) { out_mwr = null; }
 
   // Hiệu suất: bảng theo kỳ, rủi ro, tập trung, lợi nhuận tháng
   const hs = ss.getSheetByName('Hiệu suất');
@@ -237,6 +242,7 @@ function layDuLieuWeb(showMoney, owner) {
     priceTime: priceTime instanceof Date ? Utilities.formatDate(priceTime, TZ, 'dd/MM HH:mm') : '',
     series, periods, risk, conc, monthly, holdings, sectors, perf,
     mwr: { p: num(top[3][8]), b: num(top[4][8]) },
+    mwrSeries: out_mwr,
     abs: { p: num(top[5][8]), b: num(top[6][8]) },
     today: { pct: todayW },
     years: num(top[7][8]),
@@ -330,4 +336,43 @@ function layDuLieuWeb(showMoney, owner) {
     } catch (e) {}
   }
   return out;
+}
+
+// IRR theo ngày thực (XIRR). cf: [[thời điểm ms, số tiền]] (âm = bỏ vào, dương = rút ra/giá trị cuối).
+function xirr_(cf) {
+  if (cf.length < 2) return null;
+  const t0 = cf[0][0];
+  const f = r => cf.reduce((s, c) => s + c[1] / Math.pow(1 + r, (c[0] - t0) / 864e5 / 365), 0);
+  let lo = -0.99, hi = 10, flo = f(lo), fhi = f(hi);
+  if (!isFinite(flo) || !isFinite(fhi) || flo * fhi > 0) return null;
+  for (let k = 0; k < 200; k++) {
+    const mid = (lo + hi) / 2, fm = f(mid);
+    if (Math.abs(fm) < 1e-6 || hi - lo < 1e-9) return mid;
+    if (flo * fm < 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+  }
+  return (lo + hi) / 2;
+}
+
+// MWR/năm tại từng điểm của chuỗi NAV: danh mục (NAV thật) và mua VN-Index với cùng dòng tiền nạp/rút.
+function mwrTheoThoiGian_(ss, flows, nv, iso, num) {
+  const ms = k => new Date(k + 'T00:00:00+07:00').getTime();
+  // giá đóng cửa VN-Index theo ngày (sheet Index: A ngày, B điểm), để quy đổi tiền nạp ra "đơn vị chỉ số"
+  const ix = ss.getSheetByName('Index').getRange('A2:B').getValues()
+    .filter(r => r[0] instanceof Date && num(r[1]) !== null).map(r => [iso(r[0]), r[1]])
+    .sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const idxAt = k => { let v = null; for (let j = 0; j < ix.length && ix[j][0] <= k; j++) v = ix[j][1]; return v != null ? v : (ix.length ? ix[0][1] : null); };
+  const fl = flows.map(f => ({ d: f[0], t: ms(f[0]), a: Number(f[1]) || 0, u: 0 }));
+  fl.forEach(f => { const i = idxAt(f.d); f.u = i ? f.a / i : 0; });
+  if (!fl.length) return null;
+  const first = fl[0].t, p = [], b = [];
+  nv.forEach(r => {
+    const d = iso(r[0]), t = ms(d), nav = num(r[2]), ind = num(r[5]);
+    if (t - first < 90 * 864e5 || nav == null || ind == null) { p.push(null); b.push(null); return; }
+    const used = fl.filter(f => f.d <= d);
+    const cf = used.map(f => [f.t, -f.a]);
+    const units = used.reduce((s, f) => s + f.u, 0);
+    const rp = xirr_(cf.concat([[t, nav]])), rb = xirr_(cf.concat([[t, units * ind]]));
+    p.push(rp == null ? null : Math.round(rp * 1e5) / 1e5); b.push(rb == null ? null : Math.round(rb * 1e5) / 1e5);
+  });
+  return { p, b };
 }
