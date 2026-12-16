@@ -325,7 +325,10 @@ function capNhatLichCoTuc() {
       ev.filter(e => e.type === 'DIVIDEND' && Number(e.dividend) > 0 && (e.effectiveDate || '').slice(0, 10) >= yearAgo && e.effectiveDate.slice(0, 10) < today).forEach(e => {
         const ex = addYear(e.effectiveDate.slice(0, 10)), pay = addYear((e.actualDate || e.expiredDate || '').slice(0, 10));
         if (ex > horizon) return;
-        const announced = future.some(f => f.type === 'DIVIDEND' && Math.abs(new Date(f.effectiveDate.slice(0, 10)) - new Date(ex)) < 75 * 86400000);
+        // đã có đợt thật gần ngày ước tính (kể cả đợt vừa qua GDKHQ, đang chờ về) → không ước tính trùng
+        const srcEx = e.effectiveDate.slice(0, 10);
+        const announced = ev.some(f => f.type === 'DIVIDEND' && (f.effectiveDate || '').slice(0, 10) > srcEx &&
+          Math.abs(new Date(f.effectiveDate.slice(0, 10)) - new Date(ex)) < 75 * 86400000);
         if (!announced) out.push([c, 'Ước tính', 'Tiền', toDate(ex), toDate(pay || ex), Number(e.dividend), q, Math.round(q * e.dividend * (1 - THUE))]);
       });
     });
