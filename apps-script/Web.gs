@@ -17,6 +17,51 @@ function doGet(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+// ===================== CẬP NHẬT TỪ WEB/APP (chỉ chủ tài khoản) =====================
+// Trang riêng (qua Cloudflare Worker /api) gửi POST JSON: { k, action, ... }. Khoá k phải đúng OWNER_KEY.
+//   action 'import'  : { sheet, rows: [[yyyy-MM-dd, số tiền, ghi chú], ...] } -> thêm dòng sao kê còn thiếu (bỏ dòng đã có)
+//   action 'margin'  : { value } -> Báo cáo!E7 = −|value| (dư nợ margin hiện tại)
+//   action 'pending' : { values: { VPS: số, DNSE: số, ... } } -> Tiền mặt dòng 6 (tiền bán chờ về)
+function doPost(e) {
+  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  let req = {};
+  try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return out({ ok: false, error: 'Dữ liệu gửi lên không đọc được' }); }
+  if (!req.k || req.k !== ownerKey_()) return out({ ok: false, error: 'Không có quyền (cần mở bằng link riêng)' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return out({ ok: false, error: 'Hệ thống đang bận, thử lại sau ít giây' });
+  try {
+    const ss = ss_();
+    let res;
+    if (req.action === 'import') {
+      res = nhapSaoKe(String(req.sheet || ''), Array.isArray(req.rows) ? req.rows : []);
+    } else if (req.action === 'margin') {
+      const v = Number(req.value);
+      if (!isFinite(v)) throw new Error('Số dư nợ không hợp lệ');
+      ss.getSheetByName('Báo cáo').getRange('E7').setValue(-Math.abs(Math.round(v)));
+      res = { margin: -Math.abs(Math.round(v)) };
+    } else if (req.action === 'pending') {
+      const sh = ss.getSheetByName('Tiền mặt'), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+      const vals = req.values || {}, done = {};
+      Object.keys(vals).forEach(name => {
+        const c = head.indexOf(name), v = Number(vals[name]);
+        if (c < 1 || name === 'Tổng' || !isFinite(v)) return;
+        sh.getRange(6, c + 1).setValue(Math.round(v)); done[name] = Math.round(v);
+      });
+      res = { pending: done };
+    } else {
+      throw new Error('Không rõ thao tác: ' + req.action);
+    }
+    SpreadsheetApp.flush();
+    try { tinhGiaVon(); } catch (x) {}
+    xoaDemWeb_();
+    return out({ ok: true, res });
+  } catch (err) {
+    return out({ ok: false, error: String((err && err.message) || err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // Trang dựng sẵn được lưu đệm (nén gzip) 4 phút cho mỗi chế độ để mở nhanh; xoá đệm khi giá/dữ liệu cập nhật.
 const WEB_CACHE_SEC = 240;
 function trangWeb(owner) {
@@ -259,6 +304,13 @@ function layDuLieuWeb(showMoney, owner) {
   }
   if (owner) {
     out.checks = bc.getRange('H13:I20').getValues().filter(r => r[0] !== '').map(r => ({ name: r[0], value: r[1] }));
+    // cho tab "Cập nhật": các sheet sao kê, tiền chờ về theo công ty, số dư tiền theo công ty
+    try {
+      out.stmtSheets = danhSachSheetSaoKe();
+      const tm = ss.getSheetByName('Tiền mặt'), h = tm.getRange(1, 1, 6, tm.getLastColumn()).getValues();
+      out.pendingBy = {}; out.cashBy = {};
+      h[0].forEach((name, c) => { if (c > 0 && name && name !== 'Tổng') { out.pendingBy[name] = num(h[5][c]) || 0; out.cashBy[name] = num(h[4][c]) || 0; } });
+    } catch (e) {}
   }
   return out;
 }

@@ -393,6 +393,23 @@
   .iv-sum .v { font-size: 20px; }
   .ctitle { font-size: 14.5px; font-weight: 650; }
   @media (max-width: 520px) { .hc .v { font-size: 16.5px !important; } .hc .k { font-size: 12px !important; } .cband h3 { font-size: 16px !important; } .sec-h h2 { font-size: 19px; } .nav a { font-size: 14px; padding: 7px 10px; } }
+
+  section#cap-nhat, .nav a[data-tab="cap-nhat"] { --tc: #e11d48; --tc-ink: #9f1239; }
+  .upd-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin: 4px 0 10px; }
+  .upd-f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ink-2); font-weight: 600; min-width: 160px; flex: 1 1 180px; }
+  .upd-f select, .upd-f input { font: inherit; font-weight: 500; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 9px; padding: 8px 10px; }
+  .upd-f input[type=file] { padding: 6px; }
+  .upd-file { flex: 2 1 260px; }
+  .upd-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+  .btn-main { border: 0; background: var(--tc, var(--s1)); color: #fff; font: inherit; font-weight: 650; font-size: 14px; padding: 9px 18px; border-radius: 10px; cursor: pointer; }
+  .btn-main:disabled { opacity: .45; cursor: default; }
+  .upd-msg { font-size: 13.5px; }
+  .upd-msg.ok { color: var(--good); } .upd-msg.err { color: var(--bad); } .upd-msg.busy { color: var(--muted); }
+  .upd-prev { font-size: 13px; }
+  .upd-prev .sum { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 12px; border-radius: 10px; background: var(--tc-soft); margin-bottom: 8px; }
+  .upd-prev .sum b { color: var(--ink); }
+  .upd-prev table { font-size: 12.5px; }
+  .upd-prev td.note2 { text-align: left; white-space: normal; color: var(--ink-2); }
 </style>
 </head>
 <body>
@@ -411,6 +428,7 @@
       <a href="#co-tuc" data-tab="co-tuc" id="navDiv">Cổ tức</a>
       <a href="#hieu-suat" data-tab="hieu-suat">Hiệu suất &amp; rủi ro</a>
       <a href="#lich-su" data-tab="lich-su" id="navHist">Lịch sử</a>
+      <a href="#cap-nhat" data-tab="cap-nhat" id="navUpd" style="display:none">Cập nhật</a>
     </nav>
     <div class="actions">
       <button class="icon-btn" id="eyeBtn" type="button" title="Ẩn/hiện số tiền" style="display:none"></button>
@@ -565,6 +583,35 @@
       <p class="note" id="mgNote"></p>
       <div class="iv-sum" id="mgSum"></div>
       <div class="scroll"><table class="rtable hov" id="mgTable"></table></div>
+    </div>
+  </section>
+
+  <!-- Tab 6. Cập nhật dữ liệu (chỉ trang riêng, qua Cloudflare Worker /api) -->
+  <section id="cap-nhat" class="tab">
+    <div class="sec-h"><h2>Cập nhật dữ liệu</h2><span class="hint">Ghi thẳng vào Google Sheet của bạn</span></div>
+    <div class="card">
+      <h3>Nhập sao kê từ file</h3>
+      <p class="note">Tải sao kê tiền (Excel .xlsx/.xls hoặc .csv) từ app/web công ty chứng khoán rồi chọn file ở đây. File chỉ được đọc trong trình duyệt của bạn; chỉ các dòng ngày · số tiền · nội dung được gửi lên. Dòng đã có trong sheet tự bỏ qua, nên nhập lại cùng một file không bị trùng.</p>
+      <div class="upd-row">
+        <label class="upd-f"><span>Công ty / sheet</span><select id="updSheet"></select></label>
+        <label class="upd-f upd-file"><span>File sao kê</span><input type="file" id="updFile" accept=".xlsx,.xls,.csv"></label>
+      </div>
+      <div id="updPreview" class="upd-prev"></div>
+      <div class="upd-actions"><button class="btn-main" id="updImport" type="button" disabled>Nhập vào sheet</button><span class="upd-msg" id="updImportMsg"></span></div>
+    </div>
+    <div class="grid two mt">
+      <div class="card">
+        <h3>Dư nợ margin</h3>
+        <p class="note">Nhập tổng dư nợ margin hiện tại (gốc) xem trên app công ty chứng khoán. Sao kê gộp gốc và lãi nên hệ thống không tự tính được số này.</p>
+        <div class="upd-row"><label class="upd-f"><span>Dư nợ hiện tại (đồng)</span><input type="text" inputmode="numeric" id="updMargin" autocomplete="off"></label></div>
+        <div class="upd-actions"><button class="btn-main" id="updMarginSave" type="button">Lưu dư nợ</button><span class="upd-msg" id="updMarginMsg"></span></div>
+      </div>
+      <div class="card">
+        <h3>Tiền bán chờ về</h3>
+        <p class="note">Tiền bán cổ phiếu chưa về tài khoản (T+2), theo từng công ty. Nhập 0 khi tiền đã về.</p>
+        <div class="upd-row" id="updPendingBox"></div>
+        <div class="upd-actions"><button class="btn-main" id="updPendingSave" type="button">Lưu tiền chờ về</button><span class="upd-msg" id="updPendingMsg"></span></div>
+      </div>
     </div>
   </section>
 
@@ -1601,6 +1648,138 @@ function renderChecks() {
   DATA.checks.forEach(c => { const r = el('tr'); r.appendChild(el('td', {}, c.name)); const ok = c.value === 0; r.appendChild(el('td', { class: ok ? 'ok' : 'err' }, ok ? '✓ Ổn' : (typeof c.value === 'number' ? '⚠ ' + c.value : String(c.value)))); t.appendChild(r); });
 }
 
+/* ---------- tab Cập nhật: gửi dữ liệu về Google Sheet qua Worker /api (chỉ trang riêng) ---------- */
+const canUpdate = () => !!(DATA.owner && /^https:$/.test(location.protocol) && !/(^|\.)google(usercontent)?\.com$/.test(location.hostname));
+async function apiPost(body) {
+  const r = await fetch('/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
+  let j; try { j = await r.json(); } catch (e) { throw new Error('Máy chủ trả về không hợp lệ (' + r.status + ')'); }
+  if (!j.ok) throw new Error(j.error || 'Lỗi không rõ');
+  return j.res;
+}
+const setMsg = (id, t, cls) => { const m = document.getElementById(id); m.textContent = t; m.className = 'upd-msg ' + (cls || ''); };
+const reloadBtn = id => { const m = document.getElementById(id); const b = el('button', { class: 'icon-btn', type: 'button', style: 'margin-left:8px' }, 'Tải lại số liệu'); b.onclick = () => location.reload(); m.appendChild(b); };
+let XLSXp = null;
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  if (!XLSXp) XLSXp = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('Không tải được bộ đọc Excel')); document.head.appendChild(sc); });
+  return XLSXp;
+}
+function stmtDate(v) {
+  if (v instanceof Date && !isNaN(v)) return v.getFullYear() + '-' + String(v.getMonth() + 1).padStart(2, '0') + '-' + String(v.getDate()).padStart(2, '0');
+  if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);
+  const t = String(v || '').trim();
+  let m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/); if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  m = t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  return null;
+}
+function stmtNum(v) {
+  if (typeof v === 'number') return v;
+  let t = String(v || '').trim(); if (!t) return 0;
+  const neg = /^\(.*\)$/.test(t) || /^[-−]/.test(t) || /-$/.test(t);
+  t = t.replace(/[^\d.,]/g, ''); if (!t) return 0;
+  const d = t.lastIndexOf('.'), c = t.lastIndexOf(',');
+  if (d >= 0 && c >= 0) { const dec = d > c ? '.' : ','; t = t.split(dec === '.' ? ',' : '.').join('').replace(dec, '.'); }
+  else if (d >= 0 || c >= 0) { const sp = d >= 0 ? '.' : ','; const ps = t.split(sp); t = ps.length > 2 || ps[ps.length - 1].length === 3 ? ps.join('') : ps.join('.'); }
+  const n = Number(t); return isFinite(n) ? (neg ? -n : n) : 0;
+}
+/* Đọc lưới ô của sao kê: tìm dòng tiêu đề (có "ngày" và "nội dung/mô tả"), ghép tiêu đề 2 tầng, tự nhận cột */
+function parseStatement(grid) {
+  const RX = { date: /ngày|ngay|date/i, note: /nội dung|noi dung|diễn giải|dien giai|mô tả|mo ta|ghi chú|ghi chu|description/i, amt: /phát sinh|phat sinh|số tiền|so tien|amount/i,
+    inc: /ghi có|ghi co|tiền vào|tien vao|tăng|credit/i, dec: /ghi nợ|ghi no|tiền ra|tien ra|giảm|debit/i, bal: /số dư|so du|balance/i };
+  let hr = grid.findIndex((r, i) => i < 40 && r.some(c => RX.date.test(c)) && r.some(c => RX.note.test(c)));
+  if (hr < 0) throw new Error('Không tìm thấy dòng tiêu đề (cần có cột Ngày và Nội dung/Mô tả)');
+  const top = grid[hr].map(h => String(h).trim()), nx = (grid[hr + 1] || []).map(h => String(h).trim());
+  const two = nx.some(c => c) && !nx.some(c => stmtDate(c)) && nx.filter(c => c).every(c => !/^[-\d.,() ]+$/.test(c));
+  let carry = ''; const H = top.map((h, i) => { if (h) carry = h; return (two && nx[i] ? ((h || carry) + ' ' + nx[i]).trim() : h); });
+  const find = re => H.findIndex(h => re.test(h));
+  const cD = find(RX.date), cN = find(RX.note), cI = find(RX.inc), cO = find(RX.dec), cB = find(RX.bal);
+  const twoCol = cI >= 0 && cO >= 0 && cI !== cO, cA = twoCol ? -1 : find(RX.amt);
+  if (cD < 0 || cN < 0 || (!twoCol && cA < 0)) throw new Error('Không nhận ra cột ngày / số tiền / nội dung');
+  const rows = []; let end = null;
+  grid.slice(hr + (two ? 2 : 1)).forEach(r => {
+    const d = stmtDate(r[cD]); if (!d) return;
+    if (cB >= 0 && String(r[cB]).trim() !== '') end = stmtNum(r[cB]);
+    const amt = twoCol ? Math.abs(stmtNum(r[cI])) - Math.abs(stmtNum(r[cO])) : stmtNum(r[cA]);
+    if (!amt) return;
+    rows.push([d, Math.round(amt), String(r[cN] || '').replace(/\s+/g, ' ').trim()]);
+  });
+  return { rows, end, cols: { date: H[cD], note: H[cN], amt: twoCol ? H[cI] + ' − ' + H[cO] : H[cA] } };
+}
+let updRows = null, updEnd = null;
+function renderUpdate() {
+  const nav = document.getElementById('navUpd');
+  if (!canUpdate()) { nav.style.display = 'none'; return; }
+  nav.style.display = '';
+  // chọn sheet
+  const sel = document.getElementById('updSheet');
+  if (!sel.options.length) (DATA.stmtSheets || []).forEach(n => sel.appendChild(new Option(n, n)));
+  // dư nợ margin
+  const mi = document.getElementById('updMargin');
+  if (!mi.value && DATA.money) mi.value = nf0.format(Math.abs(DATA.money.margin || 0));
+  // tiền chờ về
+  const pb = document.getElementById('updPendingBox');
+  if (!pb.children.length) Object.entries(DATA.pendingBy || {}).forEach(([k, v]) => {
+    const l = el('label', { class: 'upd-f' }); l.appendChild(el('span', {}, k));
+    const inp = el('input', { type: 'text', inputmode: 'numeric', 'data-broker': k, autocomplete: 'off' }); inp.value = nf0.format(v || 0); l.appendChild(inp); pb.appendChild(l);
+  });
+}
+function initUpdate() {
+  if (!canUpdate()) return;
+  const fileIn = document.getElementById('updFile'), btn = document.getElementById('updImport'), prev = document.getElementById('updPreview');
+  fileIn.addEventListener('change', async () => {
+    const f = fileIn.files[0]; updRows = null; btn.disabled = true; prev.replaceChildren(); setMsg('updImportMsg', '');
+    if (!f) return;
+    try {
+      setMsg('updImportMsg', 'Đang đọc file…', 'busy');
+      await loadXLSX();
+      const buf = await f.arrayBuffer();
+      const wb = /\.csv$/i.test(f.name) ? XLSX.read(new TextDecoder('utf-8').decode(buf), { type: 'string', raw: true }) : XLSX.read(buf, { type: 'array', cellDates: true });
+      const grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+      // tự chọn công ty theo chữ trong vài dòng đầu file
+      const head = grid.slice(0, 15).flat().join(' ').toUpperCase(), sel = document.getElementById('updSheet');
+      [...sel.options].forEach(o => { if (head.includes(o.value.toUpperCase())) sel.value = o.value; });
+      const P = parseStatement(grid);
+      if (!P.rows.length) throw new Error('Không có dòng giao dịch nào trong file');
+      updRows = P.rows; updEnd = P.end;
+      const inn = P.rows.filter(r => r[1] > 0).reduce((a, r) => a + r[1], 0), out = P.rows.filter(r => r[1] < 0).reduce((a, r) => a + r[1], 0);
+      const sum = el('div', { class: 'sum' });
+      [['Số dòng', P.rows.length], ['Từ ngày', fmtD(P.rows.reduce((a, r) => r[0] < a ? r[0] : a, P.rows[0][0]))], ['Đến ngày', fmtD(P.rows.reduce((a, r) => r[0] > a ? r[0] : a, P.rows[0][0]))],
+       ['Tiền vào', vndFull(inn)], ['Tiền ra', vndFull(out)], ['Số dư cuối trong file', P.end == null ? '—' : vndFull(P.end)]]
+        .forEach(([k, v]) => { const s2 = el('span'); s2.appendChild(document.createTextNode(k + ': ')); s2.appendChild(el('b', {}, String(v))); sum.appendChild(s2); });
+      prev.appendChild(sum);
+      prev.appendChild(el('div', { class: 'muted small', style: 'margin-bottom:6px' }, 'Cột nhận ra: ngày = "' + P.cols.date + '", số tiền = "' + P.cols.amt + '", nội dung = "' + P.cols.note + '". 8 dòng cuối:'));
+      const t = el('table'); P.rows.slice(-8).forEach(r => { const tr = el('tr'); tr.appendChild(el('td', {}, fmtD(r[0]))); tr.appendChild(el('td', { class: r[1] > 0 ? 'up' : 'down' }, vndFull(r[1], true))); tr.appendChild(el('td', { class: 'note2' }, r[2])); t.appendChild(tr); });
+      prev.appendChild(el('div', { class: 'scroll' })).appendChild(t);
+      btn.disabled = false; setMsg('updImportMsg', 'Kiểm tra công ty / sheet ở trên rồi bấm Nhập.', '');
+    } catch (e) { setMsg('updImportMsg', e.message, 'err'); }
+  });
+  btn.addEventListener('click', async () => {
+    if (!updRows) return;
+    const sheet = document.getElementById('updSheet').value;
+    if (!confirm('Nhập ' + updRows.length + ' dòng sao kê vào sheet "' + sheet + '"? Dòng đã có sẽ được bỏ qua.')) return;
+    btn.disabled = true; setMsg('updImportMsg', 'Đang ghi vào Google Sheet…', 'busy');
+    try {
+      const r = await apiPost({ action: 'import', sheet, rows: updRows });
+      const chk = updEnd == null || r.balance == null ? '' : Math.abs(r.balance - updEnd) < 1 ? ' ✓ Số dư tiền trong sheet (' + vndFull(r.balance) + ') khớp số dư cuối trên sao kê.' : ' ⚠ Số dư tiền trong sheet (' + vndFull(r.balance) + ') khác số dư cuối trên sao kê (' + vndFull(updEnd) + ').';
+      setMsg('updImportMsg', 'Đã thêm ' + r.added + ' dòng mới, bỏ qua ' + r.dup + ' dòng đã có' + (r.bad ? ', ' + r.bad + ' dòng lỗi' : '') + '.' + chk, updEnd == null || Math.abs((r.balance || 0) - updEnd) < 1 ? 'ok' : 'err');
+      if (r.added) reloadBtn('updImportMsg');
+    } catch (e) { setMsg('updImportMsg', e.message, 'err'); btn.disabled = false; }
+  });
+  document.getElementById('updMarginSave').addEventListener('click', async () => {
+    const v = stmtNum(document.getElementById('updMargin').value);
+    if (!confirm('Lưu dư nợ margin = ' + vndFull(Math.abs(v)) + '?')) return;
+    setMsg('updMarginMsg', 'Đang lưu…', 'busy');
+    try { const r = await apiPost({ action: 'margin', value: v }); setMsg('updMarginMsg', 'Đã lưu dư nợ ' + vndFull(Math.abs(r.margin)) + '.', 'ok'); reloadBtn('updMarginMsg'); }
+    catch (e) { setMsg('updMarginMsg', e.message, 'err'); }
+  });
+  document.getElementById('updPendingSave').addEventListener('click', async () => {
+    const values = {}; document.querySelectorAll('#updPendingBox input').forEach(i => { values[i.dataset.broker] = stmtNum(i.value); });
+    setMsg('updPendingMsg', 'Đang lưu…', 'busy');
+    try { await apiPost({ action: 'pending', values }); setMsg('updPendingMsg', 'Đã lưu tiền chờ về.', 'ok'); reloadBtn('updPendingMsg'); }
+    catch (e) { setMsg('updPendingMsg', e.message, 'err'); }
+  });
+}
+
 /* ---------- tab: mỗi lần hiện một chủ đề; nhớ tab qua #hash ---------- */
 let curTab = 'tong-quan';
 function showTab(id, push) {
@@ -1635,11 +1814,13 @@ const SVGI = {
   down: '<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',
   warn: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
   heat: '<rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1"/><rect x="17" y="3" width="4" height="5" rx="1"/><rect x="3" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="17" y="10" width="4" height="5" rx="1"/><rect x="3" y="17" width="5" height="4" rx="1"/><rect x="10" y="17" width="5" height="4" rx="1"/>',
-  check: '<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><polyline points="22 4 12 14 9 11"/>'
+  check: '<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><polyline points="22 4 12 14 9 11"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'
 };
 const svgIcon = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (SVGI[k] || SVGI.grid) + '</svg>';
-const TAB_ICON = { 'tong-quan': 'grid', 'danh-muc': 'brief', 'co-tuc': 'coin', 'hieu-suat': 'trend', 'lich-su': 'clock' };
-const CARD_ICON = [[/đến từ đâu/i, 'pie'], [/điểm nhanh/i, 'zap'], [/cơ cấu/i, 'layers'], [/đang nắm giữ/i, 'table'], [/phân bổ/i, 'pie'], [/nội tại/i, 'target'],
+const TAB_ICON = { 'tong-quan': 'grid', 'danh-muc': 'brief', 'co-tuc': 'coin', 'hieu-suat': 'trend', 'lich-su': 'clock', 'cap-nhat': 'edit' };
+const CARD_ICON = [[/nhập sao kê/i, 'upload'], [/dư nợ margin/i, 'warn'], [/chờ về/i, 'clock'], [/đến từ đâu/i, 'pie'], [/điểm nhanh/i, 'zap'], [/cơ cấu/i, 'layers'], [/đang nắm giữ/i, 'table'], [/phân bổ/i, 'pie'], [/nội tại/i, 'target'],
   [/thu nhập cổ tức/i, 'coin'], [/đã nhận/i, 'bars'], [/dự kiến/i, 'cal'], [/lịch cổ tức/i, 'cal'], [/vốn đã nạp|nav/i, 'line'], [/lãi\/lỗ tích/i, 'line'],
   [/twr|lợi nhuận đầu tư/i, 'trend'], [/sụt giảm/i, 'down'], [/từng tháng/i, 'heat'], [/theo kỳ/i, 'cal'], [/margin/i, 'warn'], [/rủi ro/i, 'warn'],
   [/hiệu suất từng mã/i, 'table'], [/kiểm tra/i, 'check']];
@@ -1694,7 +1875,7 @@ function renderAll() {
   renderKpis(); renderBreakdown(); renderInsights(); renderComp(); renderHoldings(); renderSectors(); renderPerf();
   renderPeriodSeg(); renderBenchSeg(); renderCharts(sliceSeries());
   renderIntrinsic(); renderDivCal(); renderMonthBars();
-  renderHeat(); renderPeriodTable(); renderRisk(); renderMargin(); renderHistory(); renderChecks();
+  renderHeat(); renderPeriodTable(); renderRisk(); renderMargin(); renderHistory(); renderChecks(); renderUpdate();
 }
 if (!DATA) {
   document.querySelector('.wrap').replaceChildren(el('div', { class: 'empty' }, 'Không tải được dữ liệu.'));
@@ -1702,7 +1883,7 @@ if (!DATA) {
   document.getElementById('sub').textContent = 'Cập nhật phiên ' + (DATA.asOf ? fmtD(DATA.asOf) : '—') + (DATA.priceTime ? ' · giá lúc ' + DATA.priceTime : '');
   document.getElementById('modeBadge').textContent = DATA.owner ? 'Riêng tư' : 'Chia sẻ';
   if (DATA.full) document.getElementById('eyeBtn').style.display = '';
-  applyTheme(); applyEye(); renderHistory(); renderDivCal(); initBands(); initTabs(); initNotes();
+  applyTheme(); applyEye(); renderHistory(); renderDivCal(); renderUpdate(); initBands(); initTabs(); initNotes(); initUpdate();
   initPwa();
   let rz, lastW = innerWidth; addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rz); rz = setTimeout(renderAll, 150); });
 }

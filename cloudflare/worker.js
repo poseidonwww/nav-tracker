@@ -49,6 +49,24 @@ export default {
     if (path === '/sw.js') return new Response(SW, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
     const icon = path === '/favicon.ico' ? 'icon-192.png' : path.slice(1);
     if (ICONS[icon]) return new Response(b64(ICONS[icon]), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' } });
+    // Tab "Cập nhật" ở trang riêng gửi POST /api; khoá lấy từ cookie (máy đã mở link riêng), không lộ ra trình duyệt
+    if (path === '/api') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      const og = request.headers.get('origin');
+      if (og && og !== url.origin) return new Response('Forbidden', { status: 403 });
+      const jh = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+      const ak = cookieKey(request);
+      if (!ak) return new Response(JSON.stringify({ ok: false, error: 'Chưa mở link riêng trên máy này' }), { status: 401, headers: jh });
+      let body;
+      try { body = await request.json(); } catch (e) { return new Response(JSON.stringify({ ok: false, error: 'Dữ liệu không hợp lệ' }), { status: 400, headers: jh }); }
+      body.k = ak;
+      try {
+        const r = await fetch(GAS, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, redirect: 'follow' });
+        return new Response(await r.text(), { status: 200, headers: jh });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: 'Không gọi được Google: ' + e.message }), { status: 502, headers: jh });
+      }
+    }
     if (path !== '/' && path !== '/rieng') return Response.redirect(url.origin + '/', 302);
 
     // Quên khoá trên thiết bị này
