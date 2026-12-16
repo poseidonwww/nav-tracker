@@ -52,7 +52,7 @@ function doPost(e) {
       throw new Error('Không rõ thao tác: ' + req.action);
     }
     SpreadsheetApp.flush();
-    try { tinhGiaVon(); } catch (x) {}
+    if (req.action !== 'import') { try { tinhGiaVon(); } catch (x) {} }  // nhapSaoKe tự tính lại giá vốn + cổ tức
     xoaDemWeb_();
     return out({ ok: true, res });
   } catch (err) {
@@ -269,24 +269,33 @@ function layDuLieuWeb(showMoney, owner) {
     out.bench = { VN30: alignBench_(bh.VN30, dates), VNMID: alignBench_(bh.VNMID, dates) };
   } catch (e) { out.bench = {}; }
 
-  // Lịch cổ tức (sheet do capNhatLichCoTuc ghi): link chia sẻ không có KL và số tiền
-  const lc = ss.getSheetByName('Lịch cổ tức');
-  if (lc && lc.getLastRow() > 1) {
-    // "Lịch cổ tức" chỉ làm mới cuối ngày; trạng thái Chờ về/Đã về lấy trực tiếp từ "Cổ tức chờ về" (công thức, luôn mới)
-    // để đợt vừa về trong ngày (vừa nhập sao kê) không còn hiện "Chờ về".
-    const cvs = ss.getSheetByName('Cổ tức chờ về'), stillWait = {};
+  // Lịch cổ tức. Link chia sẻ không có KL và số tiền (chỉ % NAV, % vốn).
+  //  - "Chờ về": đọc THẲNG từ sheet "Cổ tức chờ về" (cột H là công thức, đổi ngay khi sao kê có tiền về) — nguồn duy nhất.
+  //  - "Đã công bố" / "Ước tính": từ sheet "Lịch cổ tức" (capNhatLichCoTuc, cuối ngày hoặc ngay sau khi nhập sao kê).
+  {
+    const invNow = num(top[3][4]);
+    const pctOf = (amt, base) => amt != null && base ? amt / base : null;
+    const cal = [], waitKey = {};
+    const cvs = ss.getSheetByName('Cổ tức chờ về');
     if (cvs && cvs.getLastRow() > 1) cvs.getRange(2, 1, cvs.getLastRow() - 1, 9).getValues().forEach(r => {
-      if (r[1] && r[7] === 'Chờ về' && Number(r[8]) > 0) { const c = String(r[1]).trim(); stillWait[c + '|' + iso(r[2])] = true; stillWait[c] = true; }
+      if (!r[1] || r[7] !== 'Chờ về' || !(Number(r[8]) > 0)) return;
+      const code = String(r[1]).trim(), amt = Number(r[8]);
+      waitKey[code + '|' + iso(r[2])] = true;
+      const o = { code, status: 'Chờ về', type: 'Tiền', ex: iso(r[2]), pay: iso(r[3]), dps: num(r[5]), pctNav: pctOf(amt, navNow), pctCap: pctOf(amt, invNow) };
+      if (showMoney) Object.assign(o, { qty: num(r[4]), amt, acct: String(r[0] || '') });
+      cal.push(o);
     });
-    const waitOk = r => { const c = String(r[0]).trim(), d = iso(r[3]); return d ? !!stillWait[c + '|' + d] : !!stillWait[c]; };
-    out.divCal = lc.getRange(2, 1, lc.getLastRow() - 1, 8).getValues().filter(r => r[0])
-      .filter(r => r[1] !== 'Chờ về' || waitOk(r)).map(r => {
-      const o = { code: r[0], status: r[1], type: r[2], ex: iso(r[3]), pay: iso(r[4]), dps: num(r[5]) };
-      const amt = num(r[7]);
-      o.pctNav = amt != null && navNow ? amt / navNow : null;
-      if (showMoney) Object.assign(o, { qty: num(r[6]), amt });
-      return o;
-    });
+    const lc = ss.getSheetByName('Lịch cổ tức');
+    if (lc && lc.getLastRow() > 1) lc.getRange(2, 1, lc.getLastRow() - 1, 8).getValues()
+      .filter(r => r[0] && r[1] !== 'Chờ về' && !waitKey[String(r[0]).trim() + '|' + iso(r[3])])  // bỏ dòng cũ / trùng với "Chờ về"
+      .forEach(r => {
+        const amt = num(r[7]);
+        const o = { code: String(r[0]).trim(), status: r[1], type: r[2], ex: iso(r[3]), pay: iso(r[4]), dps: num(r[5]),
+          pctNav: /tiền/i.test(r[2]) ? pctOf(amt, navNow) : null, pctCap: /tiền/i.test(r[2]) ? pctOf(amt, invNow) : null };
+        if (showMoney) Object.assign(o, { qty: num(r[6]), amt });
+        cal.push(o);
+      });
+    if (cal.length) out.divCal = cal;
   }
 
   if (showMoney) {

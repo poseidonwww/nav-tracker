@@ -59,5 +59,10 @@ function nhapSaoKe(sheetName, rows) {
   SpreadsheetApp.flush();
   const n = Math.max(sh.getLastRow() - 1, 1);
   const balance = sh.getRange(2, 3, n, 1).getValues().reduce((s, r) => s + (Number(r[0]) || 0), 0);
+  if (add.length) {  // giá vốn + cổ tức theo dữ liệu mới, để Sheet và web khớp ngay
+    try { tinhGiaVon(); } catch (e) { console.warn(e); }
+    lamMoiCoTuc_();
+    xoaDemWeb_();
+  }
   return { added: add.length, dup, bad, balance: Math.round(balance) };
 }

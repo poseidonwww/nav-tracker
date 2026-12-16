@@ -410,6 +410,12 @@
   .upd-prev .sum b { color: var(--ink); }
   .upd-prev table { font-size: 12.5px; }
   .upd-prev td.note2 { text-align: left; white-space: normal; color: var(--ink-2); }
+  .div-wait .mh { font-weight: 650; font-size: 14px; margin: 2px 0 6px; }
+  .dw-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 2px; border-top: 1px solid var(--grid); font-size: 13.5px; }
+  .dw-row .code { font-weight: 700; min-width: 44px; }
+  .dw-row .dw-amt { font-weight: 650; }
+  .dw-row .dw-pay { margin-left: auto; font-size: 12.5px; }
+  @media (max-width: 640px) { .dw-row .dw-pay { margin-left: 0; width: 100%; padding-left: 56px; } }
 
   /* ---- điện thoại: thanh tab cố định dưới đáy như app, đầu trang gọn ---- */
   @media (max-width: 640px) {
@@ -540,6 +546,7 @@
       <h3>Thu nhập cổ tức</h3>
       <p class="note" id="divNote"></p>
       <div class="iv-sum" id="divSum"></div>
+      <div class="div-wait" id="divWait"></div>
     </div>
     <div class="grid two mt">
       <div class="card">
@@ -1397,13 +1404,33 @@ function renderDivCal() {
   const fwdNav = sum(fut, r => r.pctNav || 0);
   const S = document.getElementById('divSum'); S.replaceChildren();
   const box = (k, v, cls, note) => { const d = el('div'); d.appendChild(el('div', { class: 'k' }, k)); d.appendChild(el('div', { class: 'v' + (cls ? ' ' + cls : '') }, v)); if (note) d.appendChild(el('div', { class: 'k' }, note)); S.appendChild(d); };
-  const chg = got ? fwd / got - 1 : null;
-  box('Dự kiến 12 tháng tới', fmtBig(fwd), 'up', chg != null ? (chg >= 0 ? 'cao hơn ' : 'thấp hơn ') + pct(Math.abs(chg), 0) + ' so với 12 tháng qua' : 'sau thuế 5%');
-  box('Đã nhận 12 tháng qua', fmtBig(got), '', new Set(recv12.filter(r => rval(r) > 0).map(r => r.code + r.d)).size + ' lần nhận')
-  box('Lợi suất hiện tại', pct(sumW ? fwdNav / sumW : null, 2), '', 'trên giá trị cổ phiếu');
-  box('Lợi suất trên giá vốn', pct(costW ? fwdNav / costW : null, 2), '', 'trên tiền đã bỏ ra');
-  if (wait.length) box('Đang chờ về', fmtBig(sum(wait, val)), '', wait.length + ' đợt');
-  document.getElementById('divNote').textContent = 'Cổ tức tiền mặt sau thuế 5%, theo số cổ phiếu đang giữ. Lợi suất tính trên phần cổ phiếu đang nắm giữ.';
+  // Con số chính chỉ gồm tiền CHẮC CHẮN (đã công bố + đã qua GDKHQ chờ về); phần đoán (lặp lại năm trước) tách riêng.
+  const sure = cash.filter(r => r.status !== 'Ước tính'), est = cash.filter(r => r.status === 'Ước tính');
+  const pNav = rs => sum(rs, r => r.pctNav || 0), pCap = rs => sum(rs, r => r.pctCap || 0);
+  const pcts = rs => (full ? pct(pNav(rs), 2) + ' NAV · ' : '') + pct(pCap(rs), 2) + ' vốn đầu tư';
+  box('Dự kiến 12 tháng tới', fmtBig(sum(sure, val)), 'up', pcts(sure) + ' · đã công bố + chờ về');
+  box('Ước tính thêm', fmtBig(sum(est, val)), '', pcts(est) + ' · chưa công bố, đoán theo đợt cùng kỳ năm trước');
+  box('Đã nhận 12 tháng qua', fmtBig(got), '', new Set(recv12.filter(r => rval(r) > 0).map(r => r.code + r.d)).size + ' lần nhận');
+  if (wait.length) box('Đang chờ về', fmtBig(sum(wait, val)), '', wait.length + ' đợt · ' + pcts(wait));
+  box('Lợi suất hiện tại', pct(sumW ? fwdNav / sumW : null, 2), '', 'trên giá trị cổ phiếu · gồm ước tính');
+  box('Lợi suất trên giá vốn', pct(costW ? fwdNav / costW : null, 2), '', 'trên tiền đã bỏ ra · gồm ước tính');
+  // chi tiết từng đợt chờ về: mức × KL × (1 − 5% thuế) = tiền về
+  const W = document.getElementById('divWait'); W.replaceChildren();
+  if (wait.length) {
+    W.appendChild(el('div', { class: 'mh' }, 'Đang chờ về'));
+    wait.slice().sort((a, b) => (a.pay || '9') < (b.pay || '9') ? -1 : 1).forEach(r => {
+      const row = el('div', { class: 'dw-row' });
+      row.appendChild(el('span', { class: 'code' }, r.code));
+      const calc = full && r.qty != null
+        ? nf0.format(r.dps) + ' đ/CP × ' + qtyFmt(r.qty) + ' CP × 95%'
+        : nf0.format(r.dps) + ' đ/CP · ' + pct(r.pctNav, 2) + ' NAV';
+      row.appendChild(el('span', { class: 'dw-calc' }, calc));
+      if (full) row.appendChild(el('span', { class: 'up dw-amt' }, '= ' + vndFull(r.amt)));
+      row.appendChild(el('span', { class: 'muted dw-pay' }, 'GDKHQ ' + (r.ex ? fmtD(r.ex) : '—') + ' · trả ' + (r.pay ? fmtD(r.pay) : 'chưa rõ')));
+      W.appendChild(row);
+    });
+  }
+  document.getElementById('divNote').textContent = 'Cổ tức tiền mặt sau thuế 5%. "Dự kiến" chỉ gồm đợt đã công bố và đợt đã qua GDKHQ đang chờ tiền về; phần đoán để riêng ở "Ước tính thêm". Lợi suất tính trên phần cổ phiếu đang nắm giữ.';
   // đã nhận theo tháng (12 tháng qua, gồm tháng này)
   const mR = monthKeys(new Date(now.getFullYear(), now.getMonth() - 11, 1), 12);
   const vR = mR.map(mk => sum(R.filter(r => r.d.slice(0, 7) === mk), rval));

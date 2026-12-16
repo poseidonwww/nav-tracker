@@ -287,7 +287,7 @@ function capNhatCoTucChoVe() {
 // Chạy cuối mỗi ngày: giá chốt phiên -> VN-Index -> giá lịch sử -> cổ tức chờ về -> ghi NAV
 // Lịch cổ tức 12 tháng tới cho các mã đang giữ -> sheet "Lịch cổ tức" (tự tạo nếu chưa có).
 //  - "Đã công bố": sự kiện VNDirect có ngày GDKHQ từ hôm nay trở đi (tiền mặt và cổ phiếu).
-//  - "Chờ về": cổ tức tiền đã qua GDKHQ nhưng chưa trả (lấy từ sheet "Cổ tức chờ về").
+//  - Đợt đã qua GDKHQ mà chưa trả KHÔNG ghi ở đây: nguồn duy nhất là sheet "Cổ tức chờ về" (web đọc thẳng từ đó).
 //  - "Ước tính": mã từng trả cổ tức tiền trong 12 tháng qua mà chưa công bố đợt tương ứng năm nay
 //    -> giả định trả lại cùng mức, cùng thời điểm (+1 năm), tính trên KL đang giữ.
 function capNhatLichCoTuc() {
@@ -300,11 +300,6 @@ function capNhatLichCoTuc() {
   ss.getSheetByName('Giá vốn').getRange('A2:B').getValues().forEach(r => { if (r[0] && Number(r[1]) > 0) held[String(r[0]).trim()] = Number(r[1]); });
   const codes = Object.keys(held);
   const out = [];
-  // chờ về
-  const cv = ss.getSheetByName('Cổ tức chờ về');
-  if (cv && cv.getLastRow() > 1) cv.getRange(2, 1, cv.getLastRow() - 1, 9).getValues().forEach(r => {
-    if (r[1] && r[7] === 'Chờ về' && Number(r[8]) > 0) out.push([r[1], 'Chờ về', 'Tiền', r[2], r[3], r[5], r[4], r[8]]);
-  });
   if (codes.length) {
     const resp = UrlFetchApp.fetchAll(codes.map(c => ({
       url: `https://api-finfo.vndirect.com.vn/v4/events?q=code:${c}~type:DIVIDEND,STOCKDIV,KINDDIV~locale:VN&sort=effectiveDate:desc&size=20`,
@@ -314,7 +309,7 @@ function capNhatLichCoTuc() {
       const seenEv = {};  // API đôi khi trả trùng một sự kiện
       ev = ev.filter(e => { const id = [e.type, (e.effectiveDate || '').slice(0, 10), e.dividend, e.ratio].join('|'); return seenEv[id] ? false : (seenEv[id] = true); });
       const q = held[c];
-      const future = ev.filter(e => (e.effectiveDate || '').slice(0, 10) >= today);
+      const future = ev.filter(e => (e.effectiveDate || '').slice(0, 10) >= today);  // đúng ngày GDKHQ có thể trùng "Cổ tức chờ về": web tự bỏ trùng
       future.forEach(e => {
         const ex = e.effectiveDate.slice(0, 10), pay = (e.actualDate || e.expiredDate || '').slice(0, 10);
         if (e.type === 'DIVIDEND' && Number(e.dividend) > 0)
@@ -346,6 +341,13 @@ function capNhatLichCoTuc() {
     sh.getRange(2, 4, out.length, 2).setNumberFormat('dd/mm/yyyy');
     sh.getRange(2, 7, out.length, 2).setNumberFormat('#,##0');
   }
+}
+
+// Làm mới cổ tức ngay sau khi nhập sao kê (không đợi cuối ngày): chờ về -> lịch cổ tức.
+function lamMoiCoTuc_() {
+  try { capNhatCoTucChoVe(); } catch (e) { console.warn(e); }
+  SpreadsheetApp.flush();
+  try { capNhatLichCoTuc(); } catch (e) { console.warn(e); }
 }
 
 function cuoiNgay() {
