@@ -272,7 +272,15 @@ function layDuLieuWeb(showMoney, owner) {
   // Lịch cổ tức (sheet do capNhatLichCoTuc ghi): link chia sẻ không có KL và số tiền
   const lc = ss.getSheetByName('Lịch cổ tức');
   if (lc && lc.getLastRow() > 1) {
-    out.divCal = lc.getRange(2, 1, lc.getLastRow() - 1, 8).getValues().filter(r => r[0]).map(r => {
+    // "Lịch cổ tức" chỉ làm mới cuối ngày; trạng thái Chờ về/Đã về lấy trực tiếp từ "Cổ tức chờ về" (công thức, luôn mới)
+    // để đợt vừa về trong ngày (vừa nhập sao kê) không còn hiện "Chờ về".
+    const cvs = ss.getSheetByName('Cổ tức chờ về'), stillWait = {};
+    if (cvs && cvs.getLastRow() > 1) cvs.getRange(2, 1, cvs.getLastRow() - 1, 9).getValues().forEach(r => {
+      if (r[1] && r[7] === 'Chờ về' && Number(r[8]) > 0) { const c = String(r[1]).trim(); stillWait[c + '|' + iso(r[2])] = true; stillWait[c] = true; }
+    });
+    const waitOk = r => { const c = String(r[0]).trim(), d = iso(r[3]); return d ? !!stillWait[c + '|' + d] : !!stillWait[c]; };
+    out.divCal = lc.getRange(2, 1, lc.getLastRow() - 1, 8).getValues().filter(r => r[0])
+      .filter(r => r[1] !== 'Chờ về' || waitOk(r)).map(r => {
       const o = { code: r[0], status: r[1], type: r[2], ex: iso(r[3]), pay: iso(r[4]), dps: num(r[5]) };
       const amt = num(r[7]);
       o.pctNav = amt != null && navNow ? amt / navNow : null;
