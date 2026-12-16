@@ -209,7 +209,7 @@
   .hero2 .hcols { margin: 0; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .hero2 .hc .s { white-space: normal; overflow: visible; }
   @media (max-width: 820px) { .stat.hero.hero2 { grid-template-columns: 1fr; padding: 18px 18px 30px; } }
-  @media (max-width: 520px) { .hero2 .hcols { grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .hero2 .hc { padding: 7px 8px; } .hero2 .hc .v { font-size: 16px; } .hero2 .hc .s { font-size: 10.5px; } }
+  @media (max-width: 520px) { .hero2 .hcols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; } .hero2 .hc { overflow: hidden; } .hero2 .hc { padding: 7px 8px; } .hero2 .hc .v { font-size: 16px; } .hero2 .hc .s { font-size: 10.5px; } }
   /* ---- dải 4 chỉ số ---- */
   .kstrip { display: grid; grid-template-columns: repeat(4, 1fr); padding: 14px 6px; }
   .ks { padding: 2px 18px; border-left: 1px solid var(--card-border); min-width: 0; }

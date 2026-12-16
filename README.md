@@ -13,6 +13,7 @@ Theo dõi tài sản ròng (NAV), lãi/lỗ, cổ tức và hiệu suất so v�
 - So sánh với **VN-Index, VN30, VN-Midcap và gửi tiết kiệm** (bật/tắt trên biểu đồ).
 - **Rủi ro margin & kịch bản**: tỉ lệ tài sản thực, cổ phiếu cần giảm bao nhiêu thì bị gọi ký quỹ, NAV khi VN-Index giảm 5/10/20/30%.
 - **Nhập sao kê từ file Excel/CSV** (menu 📈 NAV → 📥): chọn cột, xem trước, tự bỏ dòng trùng.
+- **Cập nhật ngay trên web/app** (tab *Cập nhật* ở trang riêng, cần Cloudflare Worker): tải file sao kê, sửa dư nợ margin, tiền bán chờ về — ghi thẳng vào Google Sheet.
 - **Cài như ứng dụng** trên điện thoại (PWA, khi dùng Cloudflare Worker), mở nhanh nhờ bộ đệm.
 - **Trang web**: tổng quan, điểm nhanh tự rút ra, danh mục (sắp xếp được), biểu đồ, lịch sử giao dịch, giao diện sáng/tối, nút ẩn số tiền, hiển thị dạng thẻ trên điện thoại.
 - Ô **kiểm tra dữ liệu** báo khi sao kê thiếu/sai.
