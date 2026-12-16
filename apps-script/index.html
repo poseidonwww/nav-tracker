@@ -438,6 +438,13 @@
     #periodTable th, #periodTable td, #riskTable th, #riskTable td { padding: 8px 4px; }
     #periodTable td:first-child, #riskTable td:first-child { white-space: normal; text-align: left; }
     #periodTable .td-sub { font-size: 11px; }
+    #periodTable td:last-child { white-space: normal; }
+    #periodTable td:last-child > * { font-size: 11.5px; padding-left: 5px; padding-right: 5px; }
+    #perfTable .bar2 { display: none; }
+    #perfTable .wcell { max-width: 100%; justify-content: flex-end; }
+    /* tiêu đề khung + nút ⓘ trên cùng một dòng */
+    .card > .cband:not(:has(.seg)) { flex-wrap: nowrap; }
+    .cband h3 { min-width: 0; }
   }
   /* lịch cổ tức trên điện thoại: mỗi đợt 2 dòng — mã · GDKHQ · nhận / trạng thái · ngày trả · mức */
   @media (max-width: 680px) {
