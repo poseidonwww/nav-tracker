@@ -1426,12 +1426,11 @@ function renderDivCal() {
   const fwdNav = sum(fut, r => r.pctNav || 0);
   const S = document.getElementById('divSum'); S.replaceChildren();
   const box = (k, v, cls, note) => { const d = el('div'); d.appendChild(el('div', { class: 'k' }, k)); d.appendChild(el('div', { class: 'v' + (cls ? ' ' + cls : '') }, v)); if (note) d.appendChild(el('div', { class: 'k' }, note)); S.appendChild(d); };
-  // Con số chính chỉ gồm tiền CHẮC CHẮN (đã công bố + đã qua GDKHQ chờ về); phần đoán (lặp lại năm trước) tách riêng.
+  // Con số chính = chắc chắn (đã công bố + chờ về) + ước tính (lặp lại năm trước); dòng dưới ghi rõ từng phần.
   const sure = cash.filter(r => r.status !== 'Ước tính'), est = cash.filter(r => r.status === 'Ước tính');
   const pNav = rs => sum(rs, r => r.pctNav || 0), pCap = rs => sum(rs, r => r.pctCap || 0);
   const pcts = rs => (full ? pct(pNav(rs), 2) + ' NAV · ' : '') + pct(pCap(rs), 2) + ' vốn đầu tư';
-  box('Dự kiến 12 tháng tới', fmtBig(sum(sure, val)), 'up', pcts(sure) + ' · đã công bố + chờ về');
-  box('Ước tính thêm', fmtBig(sum(est, val)), '', pcts(est) + ' · chưa công bố, đoán theo đợt cùng kỳ năm trước');
+  box('Dự kiến 12 tháng tới', fmtBig(sum(cash, val)), 'up', pcts(cash) + ' · chắc chắn ' + fmtV(sum(sure, val)) + ' · ước tính ' + fmtV(sum(est, val)));
   box('Đã nhận 12 tháng qua', fmtBig(got), '', new Set(recv12.filter(r => rval(r) > 0).map(r => r.code + r.d)).size + ' lần nhận');
   if (wait.length) box('Đang chờ về', fmtBig(sum(wait, val)), '', wait.length + ' đợt · ' + pcts(wait));
   box('Lợi suất hiện tại', pct(sumW ? fwdNav / sumW : null, 2), '', 'trên giá trị cổ phiếu · gồm ước tính');
@@ -1452,7 +1451,7 @@ function renderDivCal() {
       W.appendChild(row);
     });
   }
-  document.getElementById('divNote').textContent = 'Cổ tức tiền mặt sau thuế 5%. "Dự kiến" chỉ gồm đợt đã công bố và đợt đã qua GDKHQ đang chờ tiền về; phần đoán để riêng ở "Ước tính thêm". Lợi suất tính trên phần cổ phiếu đang nắm giữ.';
+  document.getElementById('divNote').textContent = 'Cổ tức tiền mặt sau thuế 5%. "Dự kiến" gồm phần chắc chắn (đã công bố, hoặc đã qua GDKHQ đang chờ tiền về) và phần ước tính (chưa công bố, giả định lặp lại đợt cùng kỳ năm trước). Lợi suất tính trên phần cổ phiếu đang nắm giữ.';
   // đã nhận theo tháng (12 tháng qua, gồm tháng này)
   const mR = monthKeys(new Date(now.getFullYear(), now.getMonth() - 11, 1), 12);
   const vR = mR.map(mk => sum(R.filter(r => r.d.slice(0, 7) === mk), rval));
