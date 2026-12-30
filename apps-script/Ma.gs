@@ -350,6 +350,50 @@ function lamMoiCoTuc_() {
   try { capNhatLichCoTuc(); } catch (e) { console.warn(e); }
 }
 
+// Kết quả kinh doanh từng quý (hợp nhất) + kế hoạch năm của các mã đang giữ -> sheet "Kết quả kinh doanh".
+// A:F = số từng quý (tỷ đồng); H:K = kế hoạch năm (tỷ đồng). Mã nào tải lỗi thì giữ số cũ.
+function capNhatKQKD() {
+  const TZ = 'Asia/Ho_Chi_Minh', B = 'https://api-finfo.vndirect.com.vn/v4/', ss = ss_(), nowY = Number(Utilities.formatDate(new Date(), TZ, 'yyyy'));
+  const codes = [];
+  ss.getSheetByName('Giá vốn').getRange('A2:B').getValues().forEach(r => { if (r[0] && Number(r[1]) > 0) codes.push(String(r[0]).trim()); });
+  if (!codes.length) return;
+  let sh = ss.getSheetByName('Kết quả kinh doanh');
+  if (!sh) {
+    sh = ss.insertSheet('Kết quả kinh doanh');
+    sh.getRange(1, 1, 1, 12).setValues([['Mã', 'Quý (ngày cuối quý)', 'Doanh thu thuần / Tổng thu nhập hoạt động (tỷ)', 'LN sau thuế (tỷ)', 'LN sau thuế của cổ đông công ty mẹ (tỷ)', 'Cập nhật lúc', '', 'Mã', 'Năm kế hoạch', 'KH doanh thu (tỷ)', 'KH LN sau thuế (tỷ)', 'Tự động (capNhatKQKD, cuối ngày). Nguồn: VNDirect.']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  const n = Math.max(sh.getLastRow() - 1, 0), old = n ? sh.getRange(2, 1, n, 11).getValues() : [];
+  const req = u => ({ url: B + u, muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } });
+  const urls = [];
+  // 23000 = LNST công ty mẹ, 23003 = LNST, 21001 = doanh thu thuần, 421701 = tổng thu nhập hoạt động (ngân hàng)
+  codes.forEach(c => urls.push(
+    req(`financial_statements?q=code:${c}~reportType:QUARTER~itemCode:23000,23003,21001,421701&sort=fiscalDate:desc&size=60`),
+    req(`company_forecast?q=code:${c}~fiscalYear:gte:${nowY - 1}&sort=fiscalYear:desc&size=2`)));
+  const resp = UrlFetchApp.fetchAll(urls);
+  const data = i => { try { return JSON.parse(resp[i].getContentText()).data || []; } catch (e) { return []; } };
+  const ty = v => v == null || !isFinite(v) ? '' : Math.round(Number(v) / 1e7) / 100, now = new Date();
+  const rows = [], plans = [];
+  codes.forEach((c, k) => {
+    const Q = {};
+    data(2 * k).forEach(x => { const d = x.fiscalDate, o = Q[d] = Q[d] || {}; if (o[x.itemCode] == null) o[x.itemCode] = x.numericValue; });
+    const ds = Object.keys(Q).filter(d => Q[d][23000] != null || Q[d][23003] != null).sort().reverse().slice(0, 12);
+    if (ds.length) ds.forEach(d => { const o = Q[d]; rows.push([c, new Date(d + 'T00:00:00+07:00'), ty(o[421701] != null ? o[421701] : o[21001]), ty(o[23003]), ty(o[23000] != null ? o[23000] : o[23003]), now]); });
+    else old.filter(r => r[0] === c).forEach(r => rows.push(r.slice(0, 6)));
+    const pl = data(2 * k + 1).filter(x => x.profitAftTaxEst != null || x.netRevenueEst != null);
+    if (pl.length) pl.forEach(x => plans.push([c, x.fiscalYear, ty(x.netRevenueEst), ty(x.profitAftTaxEst)]));
+    else old.filter(r => r[7] === c).forEach(r => plans.push(r.slice(7, 11)));
+  });
+  if (!rows.length) return;
+  sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 11).clearContent();
+  sh.getRange(2, 1, rows.length, 6).setValues(rows);
+  sh.getRange(2, 2, rows.length, 1).setNumberFormat('dd/mm/yyyy');
+  sh.getRange(2, 3, rows.length, 3).setNumberFormat('#,##0.0');
+  sh.getRange(2, 6, rows.length, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+  if (plans.length) { sh.getRange(2, 8, plans.length, 4).setValues(plans); sh.getRange(2, 10, plans.length, 2).setNumberFormat('#,##0.0'); }
+  xoaDemWeb_();
+}
+
 function cuoiNgay() {
   capNhatGia();
   capNhatIndex();
@@ -358,6 +402,7 @@ function cuoiNgay() {
   SpreadsheetApp.flush();
   try { capNhatLichCoTuc(); } catch (e) { console.warn(e); }
   ghiNAV();
+  try { capNhatKQKD(); } catch (e) { console.warn(e); }
   xoaDemWeb_();
 }
 

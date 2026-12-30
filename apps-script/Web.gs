@@ -304,6 +304,22 @@ function layDuLieuWeb(showMoney, owner) {
     if (cal.length) out.divCal = cal;
   }
 
+  // Kết quả kinh doanh từng quý của các mã đang giữ (tỷ đồng, số công khai của doanh nghiệp). Quý mới nhất đứng trước.
+  try {
+    const kq = ss.getSheetByName('Kết quả kinh doanh');
+    if (kq && kq.getLastRow() > 1) {
+      const held = {}, fin = {};
+      out.holdings.forEach(h => held[h.code] = true);
+      kq.getRange(2, 1, kq.getLastRow() - 1, 11).getValues().forEach(r => {
+        const c = String(r[0]).trim(), p = String(r[7]).trim();
+        if (held[c] && r[1] instanceof Date) (fin[c] = fin[c] || { q: [], plan: [] }).q.push([iso(r[1]), num(r[2]), num(r[3]), num(r[4])]);
+        if (held[p]) (fin[p] = fin[p] || { q: [], plan: [] }).plan.push([Number(r[8]), num(r[9]), num(r[10])]);
+      });
+      Object.keys(fin).forEach(c => fin[c].q.sort((a, b) => a[0] < b[0] ? 1 : -1));
+      out.fin = fin;
+    }
+  } catch (e) {}
+
   if (showMoney) {
     out.today.pl = todayPL;
     out.money = {

@@ -31,6 +31,7 @@ function onOpen() {
     .addItem('Cập nhật cổ tức', 'capNhatCoTucChoVe')
     .addItem('Chạy cập nhật cuối ngày', 'cuoiNgay')
     .addItem('Cập nhật lịch cổ tức', 'capNhatLichCoTuc')
+    .addItem('Cập nhật kết quả kinh doanh', 'capNhatKQKD')
     .addSeparator()
     .addItem('📥 Nhập sao kê từ file (Excel/CSV)', 'moNhapSaoKe')
     .addSeparator()

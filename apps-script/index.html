@@ -468,6 +468,23 @@
                 margin-left: -6px; margin-right: -6px; padding: 8px 6px; transition: box-shadow .15s; }
   .sticky-seg.stuck { box-shadow: 0 6px 12px -8px rgba(15,23,42,.35); border-bottom: 1px solid var(--card-border); }
   .sticky-seg.stuck h2 { font-size: 16px; }
+  /* Kết quả kinh doanh từng quý */
+  .fin-row { cursor: pointer; }
+  .fin-row.on > td { background: color-mix(in srgb, var(--tc) 12%, transparent); }
+  .fin-row:focus-visible { outline: 2px solid var(--tc); outline-offset: -2px; }
+  .fin-g { margin-top: 2px; }
+  #finDetail .mh { margin-top: 16px; font-weight: 650; }
+  .fin-sum { margin: 6px 0 10px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+  .fin-q { width: 100%; margin-top: 8px; }
+  .fin-q th, .fin-q td { text-align: right; white-space: nowrap; }
+  .fin-q th:first-child, .fin-q td:first-child { text-align: left; }
+  @media (max-width: 640px) {
+    #finTable .fin-row { margin: 0 -6px; padding: 9px 6px; border-radius: 8px; }
+    #finTable .fin-row.on { background: color-mix(in srgb, var(--tc) 12%, transparent); }
+    #finTable .fin-row.on > td { background: none; }
+    #finTable td:first-child { grid-column: 1 / -1; display: flex; }
+    .fin-q th, .fin-q td { padding: 7px 4px; font-size: 12.5px; }
+  }
 </style>
 </head>
 <body>
@@ -527,6 +544,12 @@
       <h3>Cổ phiếu đang nắm giữ</h3>
       <p class="note">Bấm tiêu đề cột để sắp xếp. Giá vốn đã trừ cổ tức tiền mặt (rê chuột vào ô giá để xem giá vốn trước cổ tức). <b>% NAV</b> = giá trị mã / NAV (tổng vượt 100% khi dùng margin). Thanh dưới giá:<i class="pkey" style="background:var(--ink-2)"></i>giá vốn<i class="pkey" style="background:#8b5cf6"></i>giá mục tiêu, chấm = giá hiện tại. Hôm nay: xanh lá = tăng mạnh nhất, vàng = đứng giá, đỏ = giảm mạnh nhất, <span style="color:#8b5cf6;font-weight:650">tím = trần</span>.</p>
       <div class="scroll"><table class="rtable hov compact" id="holdTable"></table></div>
+    </div>
+    <div class="card mt" id="finCard" style="display:none">
+      <h3>Kết quả kinh doanh từng quý</h3>
+      <p class="note" id="finNote">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. Phần trăm = so với cùng kỳ năm trước. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = lợi nhuận sau thuế công ty đặt ra cho cả năm so với năm trước; doanh nghiệp thường đặt thấp để dễ vượt. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn). Bấm vào một mã để xem từng quý.</p>
+      <div class="scroll"><table class="rtable hov compact" id="finTable"></table></div>
+      <div id="finDetail"></div>
     </div>
     <div class="grid two mt">
       <div class="card" id="allocCard">
@@ -1126,6 +1149,78 @@ function renderHoldings() {
   cols.push({ h: 'Lãi/lỗ', key: x => x.totPct ?? x.unrlPct, cell: x => { const tp = x.totPct ?? x.unrlPct; return tdSub(pill(tp, spct(tp, 1)), full && x.tot != null ? vnd(x.tot, true) + ' đ' : ''); } });
   cols.push({ h: 'Đến mục tiêu', key: x => x.upside, cell: x => tdSub(x.upside == null ? '—' : spct(x.upside, 1), x.target ? 'MT ' + nf0.format(x.target) : '') });
   sortableTable(document.getElementById('holdTable'), cols, H, holdSort, renderHoldings);
+}
+/* Kết quả kinh doanh từng quý. DATA.fin[mã] = { q: [[ngày cuối quý, doanh thu, LNST, LNST mẹ]] mới nhất trước, plan: [[năm, KH doanh thu, KH LNST]] } (tỷ đồng) */
+const finSort = { i: 2, dir: -1 };
+let finPick = null;
+const qLbl = d => 'Q' + Math.ceil(+d.slice(5, 7) / 3) + '/' + d.slice(2, 4);
+const fmtTy = v => v == null ? '—' : (Math.abs(v) >= 100 ? nf0 : nf1).format(v).replace('-', '−');
+const growth = (a, b) => a == null || b == null || b <= 0 ? null : a / b - 1;
+const growthNode = (a, b) => { const g = growth(a, b); return g != null ? pill(g, spct(g, 0)) : document.createTextNode(a != null && b != null ? (a > 0 ? 'có lãi trở lại' : 'lỗ') : '—'); };
+function finStats(code) {
+  const f = DATA.fin[code], M = {}; f.q.forEach(r => M[r[0].slice(0, 7)] = r);
+  const back = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7)) - 1 - 3 * n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
+  const at = (k, col) => M[k] ? M[k][col] : null;
+  const total = (k, col) => { let s = 0; for (let i = 0; i < 4; i++) { const v = at(back(k, i), col); if (v == null) return null; s += v; } return s; };
+  const k0 = f.q[0][0].slice(0, 7), y = +k0.slice(0, 4), nQ = +k0.slice(5, 7) / 3;
+  const o = { code, k0, f, at, back, lq: at(k0, 3), lqP: at(back(k0, 4), 3), t: total(k0, 3), tP: total(back(k0, 4), 3), r: total(k0, 1), rP: total(back(k0, 4), 1), y, nQ };
+  // kế hoạch năm của năm đang báo cáo: so trên cùng thước đo LNST (gồm cổ đông thiểu số)
+  const pl = f.plan.find(p => p[0] === y);
+  o.prevY = total((y - 1) + '-12', 2);
+  let ytd = 0; for (let i = 0; i < nQ; i++) { const v = at(back(k0, i), 2); ytd = v == null || ytd == null ? null : ytd + v; }
+  o.ytd = ytd; o.plan = pl && pl[2] > 0 ? pl[2] : null;
+  // ước cả năm: các quý đã báo cáo + các quý còn lại bằng đúng cùng kỳ năm trước
+  let rest = 0; for (let m = nQ + 1; m <= 4; m++) { const v = at((y - 1) + '-' + String(m * 3).padStart(2, '0'), 2); rest = v == null || rest == null ? null : rest + v; }
+  o.est = ytd == null || rest == null ? null : ytd + rest;
+  return o;
+}
+function renderFin() {
+  const card = document.getElementById('finCard'), F = DATA.fin || {};
+  const rows = DATA.holdings.filter(h => F[h.code] && F[h.code].q.length).map(h => Object.assign(finStats(h.code), { w: h.weight || 0 }));
+  card.style.display = rows.length ? '' : 'none';
+  if (!rows.length) return;
+  if (!rows.some(r => r.code === finPick)) finPick = rows.slice().sort((a, b) => b.w - a.w)[0].code;
+  const cell = (v, p, sub) => { const c = tdSub(fmtTy(v), sub); c.firstChild.insertBefore(el('div', { class: 'fin-g' }), c.firstChild.childNodes[1] || null).appendChild(growthNode(v, p)); return c; };
+  const cols = [
+    { h: 'Mã', key: x => x.code, cell: x => codeCell(x.code, 'đến ' + qLbl(x.k0)) },
+    { h: 'LN quý', key: x => growth(x.lq, x.lqP), cell: x => cell(x.lq, x.lqP) },
+    { h: 'LN 4 quý', key: x => growth(x.t, x.tP), cell: x => cell(x.t, x.tP) },
+    { h: 'DT 4 quý', key: x => growth(x.r, x.rP), cell: x => cell(x.r, x.rP) },
+    { h: 'Kế hoạch', key: x => growth(x.plan, x.prevY), cell: x => { if (x.plan == null) return td('—');
+      const c = cell(x.plan, x.prevY); c.title = 'Kế hoạch LN sau thuế ' + x.y; if (x.ytd != null) c.firstChild.appendChild(el('div', { class: 'td-sub' }, 'đạt ' + pct(x.ytd / x.plan, 0))); return c; } }
+  ];
+  const T = document.getElementById('finTable');
+  sortableTable(T, cols, rows, finSort, renderFin);
+  T.querySelectorAll('tr').forEach(tr => { if (!tr._r) return; tr.classList.add('fin-row'); if (tr._r.code === finPick) tr.classList.add('on');
+    tr.tabIndex = 0; const go = () => { finPick = tr._r.code; renderFin(); };
+    tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
+  finDetail(rows.find(r => r.code === finPick));
+}
+function finDetail(x) {
+  const D = document.getElementById('finDetail'); D.replaceChildren();
+  D.appendChild(el('div', { class: 'mh' }, x.code + ' · lợi nhuận từng quý (tỷ đồng)'));
+  const bits = [];
+  if (x.plan != null && x.ytd != null) bits.push('Kế hoạch ' + x.y + ': ' + fmtTy(x.plan) + ' tỷ' + (growth(x.plan, x.prevY) != null ? ' (' + spct(growth(x.plan, x.prevY), 0) + ' so với ' + (x.y - 1) + ')' : '') + ', sau ' + x.nQ + ' quý đạt ' + pct(x.ytd / x.plan, 0) + '.');
+  if (x.est != null && x.nQ < 4 && growth(x.est, x.prevY) != null) bits.push('Nếu phần còn lại của năm chỉ bằng cùng kỳ, LN sau thuế ' + x.y + ' khoảng ' + fmtTy(x.est) + ' tỷ (' + spct(growth(x.est, x.prevY), 0) + ').');
+  if (bits.length) D.appendChild(el('p', { class: 'fin-sum' }, bits.join(' ')));
+  const Q = x.f.q.slice(0, 8), chart = el('div', { class: 'chart' }); D.appendChild(chart);
+  const yo = (r, col) => x.at(x.back(r[0].slice(0, 7), 4), col);
+  // cột LN: chữ trên cột = tăng/giảm so với cùng kỳ; quý lỗ vẽ xuống dưới trục
+  const B = Q.slice().reverse(), W = chart.clientWidth || 600, Ht = 200, m = { l: 52, r: 8, t: 20, b: 26 };
+  const vals = B.map(r => r[3] || 0), ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals) || 1, 3), lo = Math.min(ticks[0], ...vals), hi = Math.max(ticks[ticks.length - 1], ...vals);
+  const Y = v => m.t + (hi - v) / (hi - lo) * (Ht - m.t - m.b), band = (W - m.l - m.r) / B.length, bw = Math.min(44, band * 0.62);
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${Ht}`, height: Ht, role: 'img', 'aria-label': 'Lợi nhuận từng quý ' + x.code });
+  const txt = (a, s) => { const t = sv('text', a); t.textContent = s; svg.appendChild(t); };
+  ticks.forEach(v => { svg.appendChild(sv('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v ? css('--grid') : css('--axis'), 'stroke-dasharray': v ? '3 4' : 'none' }));
+    txt({ x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 10.5, fill: css('--muted') }, nf0.format(v)); });
+  B.forEach((r, i) => { const v = r[3] || 0, cx = m.l + band * (i + 0.5), g = growth(r[3], yo(r, 3));
+    svg.appendChild(sv('rect', { x: cx - bw / 2, y: Math.min(Y(v), Y(0)), width: bw, height: Math.max(1, Math.abs(Y(v) - Y(0))), rx: 3, fill: v < 0 ? css('--neg-pole') : css('--s1') }));
+    if (g != null) txt({ x: cx, y: Math.min(Y(v), Y(0)) - 5, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 600, fill: css(g >= 0 ? '--good' : '--bad') }, spct(g, 0));
+    txt({ x: cx, y: Ht - 8, 'text-anchor': 'middle', 'font-size': 10.5, fill: css('--muted') }, qLbl(r[0])); });
+  chart.appendChild(svg);
+  const T = el('table', { class: 'fin-q' }), h = el('tr'); ['Quý', 'Doanh thu', 'Cùng kỳ', 'Lợi nhuận', 'Cùng kỳ'].forEach(t => h.appendChild(el('th', {}, t))); T.appendChild(h);
+  Q.forEach(r => { const tr = el('tr'); tr.appendChild(td(qLbl(r[0]))); [1, 3].forEach(k => { tr.appendChild(td(fmtTy(r[k]))); const c = el('td'); c.appendChild(growthNode(r[k], yo(r, k))); tr.appendChild(c); }); T.appendChild(tr); });
+  const sc = el('div', { class: 'scroll' }); sc.appendChild(T); D.appendChild(sc);
 }
 let allocMode = 'sector';
 function renderSectors() {
@@ -1925,7 +2020,7 @@ const svgIcon = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
   addEventListener('scroll', chk, { passive: true }); addEventListener('resize', chk);
 })();
 const TAB_ICON = { 'tong-quan': 'grid', 'danh-muc': 'brief', 'co-tuc': 'coin', 'hieu-suat': 'trend', 'lich-su': 'clock', 'cap-nhat': 'edit' };
-const CARD_ICON = [[/lãi kép mwr/i, 'trend'], [/nhập sao kê/i, 'upload'], [/dư nợ margin/i, 'warn'], [/chờ về/i, 'clock'], [/đến từ đâu/i, 'pie'], [/điểm nhanh/i, 'zap'], [/cơ cấu/i, 'layers'], [/đang nắm giữ/i, 'table'], [/phân bổ/i, 'pie'], [/nội tại/i, 'target'],
+const CARD_ICON = [[/kết quả kinh doanh/i, 'bars'], [/lãi kép mwr/i, 'trend'], [/nhập sao kê/i, 'upload'], [/dư nợ margin/i, 'warn'], [/chờ về/i, 'clock'], [/đến từ đâu/i, 'pie'], [/điểm nhanh/i, 'zap'], [/cơ cấu/i, 'layers'], [/đang nắm giữ/i, 'table'], [/phân bổ/i, 'pie'], [/nội tại/i, 'target'],
   [/thu nhập cổ tức/i, 'coin'], [/đã nhận/i, 'bars'], [/dự kiến/i, 'cal'], [/lịch cổ tức/i, 'cal'], [/vốn đã nạp|nav/i, 'line'], [/lãi\/lỗ tích/i, 'line'],
   [/twr|lợi nhuận đầu tư/i, 'trend'], [/sụt giảm/i, 'down'], [/từng tháng/i, 'heat'], [/theo kỳ/i, 'cal'], [/margin/i, 'warn'], [/rủi ro/i, 'warn'],
   [/hiệu suất từng mã/i, 'table'], [/kiểm tra/i, 'check']];
@@ -1977,7 +2072,7 @@ function renderPeriodSeg() {
   PERIODS.forEach(p => { const b = el('button', { type: 'button', 'aria-pressed': String(p.k === period) }, p.lbl); b.addEventListener('click', () => { period = p.k; renderPeriodSeg(); renderCharts(sliceSeries()); }); seg.appendChild(b); });
 }
 function renderAll() {
-  renderKpis(); renderBreakdown(); renderInsights(); renderComp(); renderHoldings(); renderSectors(); renderPerf();
+  renderKpis(); renderBreakdown(); renderInsights(); renderComp(); renderHoldings(); renderFin(); renderSectors(); renderPerf();
   renderPeriodSeg(); renderBenchSeg(); renderCharts(sliceSeries());
   renderIntrinsic(); renderDivCal(); renderMonthBars();
   renderHeat(); renderPeriodTable(); renderRisk(); renderMargin(); renderHistory(); renderChecks(); renderUpdate();
