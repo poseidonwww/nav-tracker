@@ -1274,7 +1274,7 @@ function finDetail(x) {
   const Q = x.f.q.slice(0, 8), chart = el('div', { class: 'chart' }); D.appendChild(chart);
   const yo = (r, col) => x.at(x.back(r[0].slice(0, 7), 4), col);
   // cột LN: chữ trên cột = tăng/giảm so với cùng kỳ; quý lỗ vẽ xuống dưới trục
-  const B = Q.slice().reverse(), W = chart.clientWidth || 600, Ht = 200, m = { l: 52, r: 8, t: 20, b: 26 };
+  const B = Q.slice().reverse(), W = chart.clientWidth || 600, nar = W < 440, Ht = nar ? 212 : 200, m = { l: nar ? 44 : 52, r: 8, t: 20, b: nar ? 38 : 26 };
   const vals = B.map(r => r[3] || 0), ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals) || 1, 3), lo = Math.min(ticks[0], ...vals), hi = Math.max(ticks[ticks.length - 1], ...vals);
   const Y = v => m.t + (hi - v) / (hi - lo) * (Ht - m.t - m.b), band = (W - m.l - m.r) / B.length, bw = Math.min(44, band * 0.62);
   const svg = sv('svg', { viewBox: `0 0 ${W} ${Ht}`, height: Ht, role: 'img', 'aria-label': 'Lợi nhuận từng quý ' + x.code });
@@ -1283,8 +1283,12 @@ function finDetail(x) {
     txt({ x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 10.5, fill: css('--muted') }, nf0.format(v)); });
   B.forEach((r, i) => { const v = r[3] || 0, cx = m.l + band * (i + 0.5), g = growth(r[3], yo(r, 3));
     svg.appendChild(sv('rect', { x: cx - bw / 2, y: Math.min(Y(v), Y(0)), width: bw, height: Math.max(1, Math.abs(Y(v) - Y(0))), rx: 3, fill: v < 0 ? css('--neg-pole') : css('--s1') }));
-    if (g != null) txt({ x: cx, y: Math.min(Y(v), Y(0)) - 5, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 600, fill: css(g >= 0 ? '--good' : '--bad') }, spct(g, 0));
-    txt({ x: cx, y: Ht - 8, 'text-anchor': 'middle', 'font-size': 10.5, fill: css('--muted') }, qLbl(r[0])); });
+    if (g != null) txt({ x: cx, y: Math.min(Y(v), Y(0)) - 5, 'text-anchor': 'middle', 'font-size': nar ? 9.5 : 10.5, 'font-weight': 600, fill: css(g >= 0 ? '--good' : '--bad') }, spct(g, 0));
+    // màn hẹp: tách năm xuống dòng dưới, chỉ ghi ở quý đầu tiên của mỗi năm
+    const ax = { x: cx, y: Ht - 8, 'text-anchor': 'middle', 'font-size': 10.5, fill: css('--muted') }, y4 = r[0].slice(0, 4);
+    if (!nar) return txt(ax, qLbl(r[0]));
+    txt(Object.assign({}, ax, { y: Ht - 22 }), qLbl(r[0]).slice(0, 2));
+    if (!i || B[i - 1][0].slice(0, 4) !== y4) txt(ax, y4); });
   chart.appendChild(svg);
   const T = el('table', { class: 'fin-q' }), h = el('tr'); ['Quý', 'Doanh thu', 'Cùng kỳ', 'Lợi nhuận', 'Cùng kỳ'].forEach(t => h.appendChild(el('th', {}, t))); T.appendChild(h);
   Q.forEach(r => { const tr = el('tr'); tr.appendChild(td(qLbl(r[0]))); [1, 3].forEach(k => { tr.appendChild(td(fmtTy(r[k]))); const c = el('td'); c.appendChild(growthNode(r[k], yo(r, k))); tr.appendChild(c); }); T.appendChild(tr); });
