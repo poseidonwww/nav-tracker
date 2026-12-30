@@ -512,7 +512,7 @@
   @keyframes dpUp { from { transform: translateY(40px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { #dmPane.open { animation: none; } }
   @media (max-width: 640px) {
-    #dmHead h2, #dmHead .hint { display: none; }
+    #dmHead { margin-top: 0; margin-bottom: 6px; } #dmHead h2, #dmHead .hint { display: none; }
     #dmHead .seg { display: flex; flex-wrap: nowrap; margin: 0; width: 100%; } #dmHead .seg button { flex: 1 1 auto; padding: 8px 4px; white-space: nowrap; }
     #dmMain > .cband { padding-top: 7px; padding-bottom: 7px; }
     #holdTable .d-only { display: none; } #holdTable .m-only { display: block; }
@@ -520,6 +520,9 @@
     #holdTable .code { font-size: 14px; } #holdTable .td-sub { font-size: 10.5px; }
     #holdTable .pill { font-size: 11.5px; padding: 1px 5px; white-space: nowrap; }
     #holdTable .wbar, #holdTable .pbar { min-width: 0; }
+    #holdTable td:first-child .td-sub { max-width: 58px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #dmList.g #holdTable td:first-child .td-sub, #dmList.v #holdTable td:first-child .td-sub { display: none; }
+    #dmList.g #holdTable .pill { font-size: 11px; padding: 1px 4px; } #dmList.g #holdTable th { font-size: 11.5px; } #dmList.g #holdTable .ar { margin-left: 1px; }
   }
 </style>
 </head>
