@@ -372,10 +372,17 @@ function capNhatKQKD() {
     req(`company_forecast?q=code:${c}~fiscalYear:gte:${nowY - 1}&sort=fiscalYear:desc&size=2`),
     req(`ratios?q=code:${c}~ratioCode:PRICE_TO_EARNINGS,PRICE_TO_EARNINGS_AVG_CR_1Y,PRICE_TO_BOOK,PRICE_TO_BOOK_AVG_CR_1Y&sort=reportDate:desc&size=8`),
     req(`ratios?q=code:${c}~ratioCode:ROAE_TR_AVG5Q&sort=reportDate:desc&size=1`)));
+  urls.push(req(`ratios?q=code:VNINDEX~ratioCode:PRICE_TO_EARNINGS,PRICE_TO_EARNINGS_AVG_CR_1Y,PRICE_TO_BOOK,PRICE_TO_BOOK_AVG_CR_1Y&sort=reportDate:desc&size=8`));  // mốc so sánh
   const resp = UrlFetchApp.fetchAll(urls);
   const data = i => { try { return JSON.parse(resp[i].getContentText()).data || []; } catch (e) { return []; } };
   const ty = v => v == null || !isFinite(v) ? '' : Math.round(Number(v) / 1e7) / 100, now = new Date();
   const rows = [], plans = [], vals = [];
+  const v = x => x == null || !isFinite(x) ? '' : Math.round(x * 10000) / 10000;
+  const addVal = (c, list) => {
+    const R = {}, o = old.filter(r => r[12] === c)[0];
+    list.forEach(x => { if (R[x.ratioCode] == null) R[x.ratioCode] = x.value; });  // mới nhất đứng trước
+    vals.push([c].concat([R.PRICE_TO_EARNINGS, R.PRICE_TO_EARNINGS_AVG_CR_1Y, R.PRICE_TO_BOOK, R.PRICE_TO_BOOK_AVG_CR_1Y, R.ROAE_TR_AVG5Q].map(v).map((x, i) => x === '' && o ? o[13 + i] : x)));
+  };
   codes.forEach((c, k) => {
     const Q = {};
     data(4 * k).forEach(x => { const d = x.fiscalDate, o = Q[d] = Q[d] || {}; if (o[x.itemCode] == null) o[x.itemCode] = x.numericValue; });
@@ -385,11 +392,9 @@ function capNhatKQKD() {
     const pl = data(4 * k + 1).filter(x => x.profitAftTaxEst != null || x.netRevenueEst != null);
     if (pl.length) pl.forEach(x => plans.push([c, x.fiscalYear, ty(x.netRevenueEst), ty(x.profitAftTaxEst)]));
     else old.filter(r => r[7] === c).forEach(r => plans.push(r.slice(7, 11)));
-    const R = {}; data(4 * k + 2).concat(data(4 * k + 3)).forEach(x => { if (R[x.ratioCode] == null) R[x.ratioCode] = x.value; });
-    const v = x => x == null || !isFinite(x) ? '' : Math.round(x * 10000) / 10000, o = old.filter(r => r[12] === c)[0];
-    const now5 = [R.PRICE_TO_EARNINGS, R.PRICE_TO_EARNINGS_AVG_CR_1Y, R.PRICE_TO_BOOK, R.PRICE_TO_BOOK_AVG_CR_1Y, R.ROAE_TR_AVG5Q].map(v);
-    vals.push([c].concat(now5.map((x, i) => x === '' && o ? o[13 + i] : x)));
+    addVal(c, data(4 * k + 2).concat(data(4 * k + 3)));
   });
+  addVal('VNINDEX', data(4 * codes.length));
   if (!rows.length) return;
   sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 18).clearContent();
   sh.getRange(2, 1, rows.length, 6).setValues(rows);

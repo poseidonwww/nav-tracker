@@ -473,6 +473,7 @@
   .fin-row.on > td { background: color-mix(in srgb, var(--tc) 12%, transparent); }
   .fin-row:focus-visible { outline: 2px solid var(--tc); outline-offset: -2px; }
   .fin-g { margin-top: 2px; }
+  .fin-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 8px; font-size: 14px; }
   #finDetail .mh { margin-top: 16px; font-weight: 650; }
   .fin-sum { margin: 6px 0 10px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
   .fin-q { width: 100%; margin-top: 8px; }
@@ -547,7 +548,11 @@
     </div>
     <div class="card mt" id="finCard" style="display:none">
       <h3>Kết quả kinh doanh và định giá</h3>
-      <p class="note" id="finNote">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. Phần trăm = so với cùng kỳ năm trước. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = lợi nhuận sau thuế công ty đặt ra cho cả năm so với năm trước; doanh nghiệp thường đặt thấp để dễ vượt. <b>Ước cả năm</b> = các quý đã báo cáo cộng các quý còn lại giả định bằng cùng kỳ năm trước; đây là phép tính, không phải dự báo của chuyên gia. <b>P/E</b>, <b>P/B</b>: giá so với lợi nhuận 4 quý và giá trị sổ sách, "TB" là trung bình 1 năm qua của chính mã đó. <b>ROE</b> = lợi nhuận 4 quý trên vốn chủ bình quân. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn), làm tăng trưởng và ROE đẹp hơn, P/E thấp hơn thực chất. Bấm vào một mã để xem từng quý.</p>
+      <p class="note" id="finNote">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. Phần trăm = so với cùng kỳ năm trước. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = lợi nhuận sau thuế công ty đặt ra cho cả năm so với năm trước; doanh nghiệp thường đặt thấp để dễ vượt. <b>Ước cả năm</b> = các quý đã báo cáo cộng các quý còn lại giả định bằng cùng kỳ năm trước; đây là phép tính, không phải dự báo của chuyên gia. <b>P/E</b>, <b>P/B</b>: giá so với lợi nhuận 4 quý và giá trị sổ sách, "TB" là trung bình 1 năm qua của chính mã đó. <b>ROE</b> = lợi nhuận 4 quý trên vốn chủ bình quân. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn), làm tăng trưởng và ROE đẹp hơn, P/E thấp hơn thực chất. <b>Dải chấm</b>: mỗi chấm là một mã, chấm to = tỷ trọng lớn, vị trí = P/E (hoặc P/B) hiện tại lệch bao nhiêu so với trung bình 1 năm của chính nó. Các ô trên cùng gộp cả danh mục theo tỷ trọng đang giữ. Bấm vào một mã để xem từng quý.</p>
+      <div class="iv-sum" id="finSum"></div>
+      <div class="fin-h"><b>Giá so với trung bình 1 năm qua</b><div class="seg" id="finValSeg" role="group" aria-label="Chỉ số định giá"></div></div>
+      <div class="chart" id="finStrip"></div>
+      <div class="fin-h"><b>Từng mã</b><div class="seg" id="finSeg" role="group" aria-label="Nhóm chỉ số"></div></div>
       <div class="scroll"><table class="rtable hov compact" id="finTable"></table></div>
       <div id="finDetail"></div>
     </div>
@@ -1151,8 +1156,8 @@ function renderHoldings() {
   sortableTable(document.getElementById('holdTable'), cols, H, holdSort, renderHoldings);
 }
 /* Kết quả kinh doanh từng quý. DATA.fin[mã] = { q: [[ngày cuối quý, doanh thu, LNST, LNST mẹ]] mới nhất trước, plan: [[năm, KH doanh thu, KH LNST]] } (tỷ đồng) */
-const finSort = { i: 2, dir: -1 };
-let finPick = null;
+const finSort = { g: { i: 2, dir: -1 }, v: { i: 1, dir: 1 } };
+let finPick = null, finMode = 'g', finVal = 'pe';
 const qLbl = d => 'Q' + Math.ceil(+d.slice(5, 7) / 3) + '/' + d.slice(2, 4);
 const fmtTy = v => v == null ? '—' : (Math.abs(v) >= 100 ? nf0 : nf1).format(v).replace('-', '−');
 const growth = (a, b) => a == null || b == null || b <= 0 ? null : a / b - 1;
@@ -1181,24 +1186,75 @@ function renderFin() {
   if (!rows.length) return;
   if (!rows.some(r => r.code === finPick)) finPick = rows.slice().sort((a, b) => b.w - a.w)[0].code;
   const cell = (v, p, sub) => { const c = tdSub(fmtTy(v), sub); c.firstChild.insertBefore(el('div', { class: 'fin-g' }), c.firstChild.childNodes[1] || null).appendChild(growthNode(v, p)); return c; };
-  const cols = [
-    { h: 'Mã', key: x => x.code, cell: x => codeCell(x.code, 'đến ' + qLbl(x.k0)) },
+  const colCode = { h: 'Mã', key: x => x.code, cell: x => codeCell(x.code, 'đến ' + qLbl(x.k0)) };
+  const cols = finMode === 'g' ? [colCode,
     { h: 'LN quý', key: x => growth(x.lq, x.lqP), cell: x => cell(x.lq, x.lqP) },
     { h: 'LN 4 quý', key: x => growth(x.t, x.tP), cell: x => cell(x.t, x.tP) },
     { h: 'DT 4 quý', key: x => growth(x.r, x.rP), cell: x => cell(x.r, x.rP) },
     { h: 'Kế hoạch', key: x => growth(x.plan, x.prevY), cell: x => { if (x.plan == null) return td('—');
       const c = cell(x.plan, x.prevY); c.title = 'Kế hoạch LN sau thuế ' + x.y; if (x.ytd != null) c.firstChild.appendChild(el('div', { class: 'td-sub' }, 'đạt ' + pct(x.ytd / x.plan, 0))); return c; } },
-    { h: 'Ước cả năm', key: x => growth(x.est, x.prevY), cell: x => { const c = cell(x.est, x.prevY); c.title = x.nQ < 4 ? 'Các quý ' + x.y + ' đã báo cáo + các quý còn lại bằng cùng kỳ ' + (x.y - 1) : 'Cả năm ' + x.y; return c; } },
+    { h: 'Ước cả năm', key: x => growth(x.est, x.prevY), cell: x => { const c = cell(x.est, x.prevY); c.title = x.nQ < 4 ? 'Các quý ' + x.y + ' đã báo cáo + các quý còn lại bằng cùng kỳ ' + (x.y - 1) : 'Cả năm ' + x.y; return c; } }
+  ] : [colCode,
     { h: 'P/E', key: x => x.v.pe, cell: x => tdSub(x.v.pe == null ? '—' : x.v.pe < 0 ? 'lỗ' : nf1.format(x.v.pe), x.v.pe1 > 0 ? 'TB ' + nf1.format(x.v.pe1) : '') },
     { h: 'P/B', key: x => x.v.pb, cell: x => tdSub(x.v.pb == null ? '—' : nf2.format(x.v.pb), x.v.pb1 > 0 ? 'TB ' + nf2.format(x.v.pb1) : '') },
     { h: 'ROE', key: x => x.v.roe, cell: x => td(pct(x.v.roe, 1)) }
   ];
+  finSummary(rows);
+  const mkSeg = (id, opts, cur, set) => { const g = document.getElementById(id); g.replaceChildren(); opts.forEach(o => { const b = el('button', { type: 'button', 'aria-pressed': String(o[0] === cur) }, o[1]); b.addEventListener('click', () => { set(o[0]); renderFin(); }); g.appendChild(b); }); };
+  mkSeg('finValSeg', [['pe', 'P/E'], ['pb', 'P/B']], finVal, k => finVal = k);
+  mkSeg('finSeg', [['g', 'Tăng trưởng'], ['v', 'Định giá']], finMode, k => finMode = k);
+  finStrip(rows);
   const T = document.getElementById('finTable');
-  sortableTable(T, cols, rows, finSort, renderFin);
+  sortableTable(T, cols, rows, finSort[finMode], renderFin);
   T.querySelectorAll('tr').forEach(tr => { if (!tr._r) return; tr.classList.add('fin-row'); if (tr._r.code === finPick) tr.classList.add('on');
     tr.tabIndex = 0; const go = () => { finPick = tr._r.code; renderFin(); };
     tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
   finDetail(rows.find(r => r.code === finPick));
+}
+/* Gộp cả danh mục như một công ty: lợi nhuận/vốn sổ sách được hưởng = tỷ trọng ÷ P/E (P/B) */
+function finSummary(rows) {
+  const S = document.getElementById('finSum'), I = DATA.finIdx || {}; S.replaceChildren();
+  const box = (k, v, note, cls) => { const d = el('div'); d.appendChild(el('div', { class: 'k' }, k)); d.appendChild(el('div', { class: 'v' + (cls ? ' ' + cls : '') }, v)); d.appendChild(el('div', { class: 'k' }, note)); S.appendChild(d); };
+  const agg = k => { const a = rows.filter(r => r.v[k]), e = a.reduce((s, r) => s + r.w / r.v[k], 0); return e > 0 ? a.reduce((s, r) => s + r.w, 0) / e : null; };
+  const pe = agg('pe'), pb = agg('pb');
+  const G = rows.filter(r => r.v.pe > 0 && growth(r.t, r.tP) != null), e1 = G.reduce((s, r) => s + r.w / r.v.pe, 0), e0 = G.reduce((s, r) => s + r.w / r.v.pe / (1 + growth(r.t, r.tP)), 0);
+  const g = e0 > 0 ? e1 / e0 - 1 : null, up = rows.filter(r => r.lq != null && r.lqP != null && r.lq > r.lqP).length, cmp = rows.filter(r => r.lq != null && r.lqP != null).length;
+  box('Lợi nhuận 4 quý', spct(g, 0), up + '/' + cmp + ' mã tăng ở quý gần nhất', g > 0 ? 'up' : g < 0 ? 'down' : '');
+  box('P/E danh mục', pe ? nf1.format(pe) : '—', I.pe ? 'VN-Index ' + nf1.format(I.pe) : 'theo tỷ trọng');
+  box('P/B danh mục', pb ? nf2.format(pb) : '—', I.pb ? 'VN-Index ' + nf2.format(I.pb) : 'theo tỷ trọng');
+  box('ROE danh mục', pe && pb ? pct(pb / pe, 1) : '—', I.pe && I.pb ? 'VN-Index ' + pct(I.pb / I.pe, 1) : 'theo tỷ trọng');
+}
+/* Dải chấm: mỗi mã lệch bao nhiêu % so với P/E (P/B) trung bình 1 năm của chính nó */
+function finStrip(rows) {
+  const host = document.getElementById('finStrip'); host.replaceChildren();
+  const dev = v => v && v[finVal] > 0 && v[finVal + '1'] > 0 ? v[finVal] / v[finVal + '1'] - 1 : null;
+  const pts = rows.map(r => ({ r, d: dev(r.v) })).filter(p => p.d != null).sort((a, b) => b.r.w - a.r.w);
+  if (!pts.length) return;
+  const W = host.clientWidth || 600, m = 26, lim = Math.max(0.2, ...pts.map(p => Math.abs(p.d))) * 1.08, X = d => m + (d + lim) / (2 * lim) * (W - 2 * m);
+  const maxW = Math.max(...pts.map(p => p.r.w), 0.01), k = W < 480 ? 0.8 : 1;
+  // xếp các chấm không đè nhau: thử lệch dần lên/xuống quanh trục giữa
+  pts.forEach((p, i) => { p.R = (15 + 10 * Math.sqrt(p.r.w / maxW)) * k; p.x = Math.min(W - p.R - 2, Math.max(p.R + 2, X(p.d)));
+    for (let n = 0; n < 200; n++) { p.y = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 3; if (pts.slice(0, i).every(q => Math.hypot(q.x - p.x, q.y - p.y) >= q.R + p.R + 2)) break; } });
+  const top = Math.min(...pts.map(p => p.y - p.R)), bot = Math.max(...pts.map(p => p.y + p.R)), t0 = 22, H = t0 + bot - top + 8 + 34, cy = t0 + 4 - top, base = H - 30;
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Định giá từng mã so với trung bình 1 năm' });
+  const txt = (g, a, s) => { const t = sv('text', a); t.textContent = s; g.appendChild(t); };
+  svg.appendChild(sv('line', { x1: X(0), x2: X(0), y1: t0, y2: base, stroke: css('--axis') }));
+  svg.appendChild(sv('line', { x1: m, x2: W - m, y1: base, y2: base, stroke: css('--grid') }));
+  const stp = niceTicks(0, lim, 3)[1] || 0.2;
+  for (let v = -Math.floor(lim / stp + 1e-9) * stp; v <= lim + 1e-9; v += stp) txt(svg, { x: X(v), y: H - 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: css('--muted') }, Math.abs(v) < 1e-9 ? 'bằng TB' : spct(v, 0));
+  txt(svg, { x: 2, y: 12, 'font-size': 11, fill: css('--muted') }, '← thấp hơn'); txt(svg, { x: W - 2, y: 12, 'text-anchor': 'end', 'font-size': 11, fill: css('--muted') }, 'cao hơn →');
+  const ix = dev(DATA.finIdx);
+  if (ix != null && Math.abs(ix) <= lim) { svg.appendChild(sv('line', { x1: X(ix), x2: X(ix), y1: t0, y2: base, stroke: css('--s2'), 'stroke-width': 1.5, 'stroke-dasharray': '4 3' })); txt(svg, { x: X(ix), y: 12, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: css('--s2') }, 'VN-Index'); }
+  pts.forEach(p => {
+    const g = sv('g', { class: 'bar-hit' }), on = p.r.code === finPick, t = sv('title', {});
+    t.textContent = p.r.code + ': ' + (finVal === 'pe' ? 'P/E ' + nf1.format(p.r.v.pe) + ', TB 1 năm ' + nf1.format(p.r.v.pe1) : 'P/B ' + nf2.format(p.r.v.pb) + ', TB 1 năm ' + nf2.format(p.r.v.pb1)) + ' (' + spct(p.d, 0) + ')';
+    g.appendChild(t);
+    g.appendChild(sv('circle', { cx: p.x, cy: cy + p.y, r: p.R, fill: css('--s1'), 'fill-opacity': on ? 1 : 0.28, stroke: css('--s1'), 'stroke-width': 1.5 }));
+    txt(g, { x: p.x, y: cy + p.y + 4, 'text-anchor': 'middle', 'font-size': 11 * (k < 1 ? 0.9 : 1), 'font-weight': 700, fill: on ? '#fff' : css('--ink') }, p.r.code);
+    g.addEventListener('click', () => { finPick = p.r.code; renderFin(); });
+    svg.appendChild(g);
+  });
+  host.appendChild(svg);
 }
 function finDetail(x) {
   const D = document.getElementById('finDetail'); D.replaceChildren();
