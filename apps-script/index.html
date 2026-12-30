@@ -487,8 +487,10 @@
     #finTable .fin-row.on > td { background: none; }
     #finTable td:first-child .td-sub { display: none; }
     #finTable.m-g td:nth-child(4) { display: none !important; } /* doanh thu: đã có trong bảng từng quý */
-    #finTable .pill { font-size: 11px; padding: 1px 5px; }
-    .fin-q th, .fin-q td { padding: 7px 4px; font-size: 12.5px; }
+    #finTable .pill { font-size: 10.5px; padding: 1px 4px; white-space: nowrap; }
+    #finTable .code { font-size: 13px; white-space: nowrap; }
+    .fin-q .pill { font-size: 10.5px; padding: 1px 4px; }
+    .fin-q th, .fin-q td { padding: 7px 2px; font-size: 12px; }
   }
 </style>
 </head>
@@ -552,7 +554,7 @@
     </div>
     <div class="card mt" id="finCard" style="display:none">
       <h3>Kết quả kinh doanh và định giá</h3>
-      <p class="note" id="finNote">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. Phần trăm = so với cùng kỳ năm trước. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = lợi nhuận sau thuế công ty đặt ra cho cả năm so với năm trước; doanh nghiệp thường đặt thấp để dễ vượt. <b>Ước cả năm</b> = các quý đã báo cáo cộng các quý còn lại giả định bằng cùng kỳ năm trước; đây là phép tính, không phải dự báo của chuyên gia. <b>P/E</b>, <b>P/B</b>: giá so với lợi nhuận 4 quý và giá trị sổ sách, "TB" là trung bình 1 năm qua của chính mã đó. <b>ROE</b> = lợi nhuận 4 quý trên vốn chủ bình quân. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn), làm tăng trưởng và ROE đẹp hơn, P/E thấp hơn thực chất. <b>Dải chấm</b>: mỗi chấm là một mã, chấm to = tỷ trọng lớn, vị trí = P/E (hoặc P/B) hiện tại lệch bao nhiêu so với trung bình 1 năm của chính nó. Các ô trên cùng gộp cả danh mục theo tỷ trọng đang giữ. Bấm vào một mã để xem từng quý.</p>
+      <p class="note" id="finNote">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. Phần trăm = so với cùng kỳ năm trước. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = lợi nhuận sau thuế công ty đặt ra cho cả năm so với năm trước; doanh nghiệp thường đặt thấp để dễ vượt. <b>Ước năm</b> = các quý đã báo cáo cộng các quý còn lại giả định bằng cùng kỳ năm trước; đây là phép tính, không phải dự báo của chuyên gia. <b>P/E</b>, <b>P/B</b>: giá so với lợi nhuận 4 quý và giá trị sổ sách, "TB" là trung bình 1 năm qua của chính mã đó. <b>ROE</b> = lợi nhuận 4 quý trên vốn chủ bình quân. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn), làm tăng trưởng và ROE đẹp hơn, P/E thấp hơn thực chất. <b>Dải chấm</b>: mỗi chấm là một mã, chấm to = tỷ trọng lớn, vị trí = P/E (hoặc P/B) hiện tại lệch bao nhiêu so với trung bình 1 năm của chính nó. Các ô trên cùng gộp cả danh mục theo tỷ trọng đang giữ. Bấm vào một mã để xem từng quý.</p>
       <div class="iv-sum" id="finSum"></div>
       <div class="fin-h"><b>Giá so với trung bình 1 năm qua</b><div class="seg" id="finValSeg" role="group" aria-label="Chỉ số định giá"></div></div>
       <div class="chart" id="finStrip"></div>
@@ -1197,7 +1199,7 @@ function renderFin() {
     { h: 'DT 4 quý', key: x => growth(x.r, x.rP), cell: x => cell(x.r, x.rP) },
     { h: 'Kế hoạch', key: x => growth(x.plan, x.prevY), cell: x => { if (x.plan == null) return td('—');
       const c = cell(x.plan, x.prevY); c.title = 'Kế hoạch LN sau thuế ' + x.y; if (x.ytd != null) c.firstChild.appendChild(el('div', { class: 'td-sub' }, 'đạt ' + pct(x.ytd / x.plan, 0))); return c; } },
-    { h: 'Ước cả năm', key: x => growth(x.est, x.prevY), cell: x => { const c = cell(x.est, x.prevY); c.title = x.nQ < 4 ? 'Các quý ' + x.y + ' đã báo cáo + các quý còn lại bằng cùng kỳ ' + (x.y - 1) : 'Cả năm ' + x.y; return c; } }
+    { h: 'Ước năm', key: x => growth(x.est, x.prevY), cell: x => { const c = cell(x.est, x.prevY); c.title = x.nQ < 4 ? 'Các quý ' + x.y + ' đã báo cáo + các quý còn lại bằng cùng kỳ ' + (x.y - 1) : 'Cả năm ' + x.y; return c; } }
   ] : [colCode,
     { h: 'P/E', key: x => x.v.pe, cell: x => tdSub(x.v.pe == null ? '—' : x.v.pe < 0 ? 'lỗ' : nf1.format(x.v.pe), x.v.pe1 > 0 ? 'TB ' + nf1.format(x.v.pe1) : '') },
     { h: 'P/B', key: x => x.v.pb, cell: x => tdSub(x.v.pb == null ? '—' : nf2.format(x.v.pb), x.v.pb1 > 0 ? 'TB ' + nf2.format(x.v.pb1) : '') },
