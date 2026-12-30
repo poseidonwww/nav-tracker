@@ -474,16 +474,20 @@
   .fin-row:focus-visible { outline: 2px solid var(--tc); outline-offset: -2px; }
   .fin-g { margin-top: 2px; }
   .fin-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 8px; font-size: 14px; }
+  #finDetail { scroll-margin-top: calc(var(--top-h, 56px) + 8px); }
   #finDetail .mh { margin-top: 16px; font-weight: 650; }
   .fin-sum { margin: 6px 0 10px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
   .fin-q { width: 100%; margin-top: 8px; }
   .fin-q th, .fin-q td { text-align: right; white-space: nowrap; }
   .fin-q th:first-child, .fin-q td:first-child { text-align: left; }
   @media (max-width: 640px) {
-    #finTable .fin-row { margin: 0 -6px; padding: 9px 6px; border-radius: 8px; }
+    #finTable.compact.rtable tr { grid-template-columns: 42px repeat(4, minmax(0, 1fr)); gap: 4px 6px; padding: 8px 4px; border-radius: 8px; }
+    #finTable.compact.rtable.m-v tr { grid-template-columns: 42px repeat(3, minmax(0, 1fr)); }
     #finTable .fin-row.on { background: color-mix(in srgb, var(--tc) 12%, transparent); }
     #finTable .fin-row.on > td { background: none; }
-    #finTable td:first-child { grid-column: 1 / -1; display: flex; }
+    #finTable td:first-child .td-sub { display: none; }
+    #finTable.m-g td:nth-child(4) { display: none !important; } /* doanh thu: đã có trong bảng từng quý */
+    #finTable .pill { font-size: 11px; padding: 1px 5px; }
     .fin-q th, .fin-q td { padding: 7px 4px; font-size: 12.5px; }
   }
 </style>
@@ -552,9 +556,9 @@
       <div class="iv-sum" id="finSum"></div>
       <div class="fin-h"><b>Giá so với trung bình 1 năm qua</b><div class="seg" id="finValSeg" role="group" aria-label="Chỉ số định giá"></div></div>
       <div class="chart" id="finStrip"></div>
-      <div class="fin-h"><b>Từng mã</b><div class="seg" id="finSeg" role="group" aria-label="Nhóm chỉ số"></div></div>
-      <div class="scroll"><table class="rtable hov compact" id="finTable"></table></div>
       <div id="finDetail"></div>
+      <div class="fin-h"><b>Tất cả các mã</b><div class="seg" id="finSeg" role="group" aria-label="Nhóm chỉ số"></div></div>
+      <div class="scroll"><table class="rtable hov compact" id="finTable"></table></div>
     </div>
     <div class="grid two mt">
       <div class="card" id="allocCard">
@@ -1205,9 +1209,11 @@ function renderFin() {
   mkSeg('finSeg', [['g', 'Tăng trưởng'], ['v', 'Định giá']], finMode, k => finMode = k);
   finStrip(rows);
   const T = document.getElementById('finTable');
+  T.classList.toggle('m-g', finMode === 'g'); T.classList.toggle('m-v', finMode === 'v');
   sortableTable(T, cols, rows, finSort[finMode], renderFin);
   T.querySelectorAll('tr').forEach(tr => { if (!tr._r) return; tr.classList.add('fin-row'); if (tr._r.code === finPick) tr.classList.add('on');
-    tr.tabIndex = 0; const go = () => { finPick = tr._r.code; renderFin(); };
+    tr.tabIndex = 0; const go = () => { finPick = tr._r.code; renderFin();
+      const D = document.getElementById('finDetail'); if (D.getBoundingClientRect().top < 60) D.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
   finDetail(rows.find(r => r.code === finPick));
 }
@@ -1230,7 +1236,8 @@ function finStrip(rows) {
   const dev = v => v && v[finVal] > 0 && v[finVal + '1'] > 0 ? v[finVal] / v[finVal + '1'] - 1 : null;
   const pts = rows.map(r => ({ r, d: dev(r.v) })).filter(p => p.d != null).sort((a, b) => b.r.w - a.r.w);
   if (!pts.length) return;
-  const W = host.clientWidth || 600, m = 26, lim = Math.max(0.2, ...pts.map(p => Math.abs(p.d))) * 1.08, X = d => m + (d + lim) / (2 * lim) * (W - 2 * m);
+  const W = host.clientWidth || 600, m = 26, ix = dev(DATA.finIdx), all = pts.map(p => p.d).concat(ix ?? []),
+    lo = Math.min(-0.08, ...all) - 0.03, hi = Math.max(0.08, ...all) + 0.03, X = d => m + (d - lo) / (hi - lo) * (W - 2 * m);
   const maxW = Math.max(...pts.map(p => p.r.w), 0.01), k = W < 480 ? 0.8 : 1;
   // xếp các chấm không đè nhau: thử lệch dần lên/xuống quanh trục giữa
   pts.forEach((p, i) => { p.R = (15 + 10 * Math.sqrt(p.r.w / maxW)) * k; p.x = Math.min(W - p.R - 2, Math.max(p.R + 2, X(p.d)));
@@ -1240,11 +1247,10 @@ function finStrip(rows) {
   const txt = (g, a, s) => { const t = sv('text', a); t.textContent = s; g.appendChild(t); };
   svg.appendChild(sv('line', { x1: X(0), x2: X(0), y1: t0, y2: base, stroke: css('--axis') }));
   svg.appendChild(sv('line', { x1: m, x2: W - m, y1: base, y2: base, stroke: css('--grid') }));
-  const stp = niceTicks(0, lim, 3)[1] || 0.2;
-  for (let v = -Math.floor(lim / stp + 1e-9) * stp; v <= lim + 1e-9; v += stp) txt(svg, { x: X(v), y: H - 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: css('--muted') }, Math.abs(v) < 1e-9 ? 'bằng TB' : spct(v, 0));
+  const stp = niceTicks(0, hi - lo, 5)[1] || 0.1;
+  for (let v = Math.ceil(lo / stp) * stp; v <= hi; v += stp) txt(svg, { x: X(v), y: H - 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: css('--muted') }, Math.abs(v) < 1e-9 ? 'bằng TB' : spct(v, 0));
   txt(svg, { x: 2, y: 12, 'font-size': 11, fill: css('--muted') }, '← thấp hơn'); txt(svg, { x: W - 2, y: 12, 'text-anchor': 'end', 'font-size': 11, fill: css('--muted') }, 'cao hơn →');
-  const ix = dev(DATA.finIdx);
-  if (ix != null && Math.abs(ix) <= lim) { svg.appendChild(sv('line', { x1: X(ix), x2: X(ix), y1: t0, y2: base, stroke: css('--s2'), 'stroke-width': 1.5, 'stroke-dasharray': '4 3' })); txt(svg, { x: X(ix), y: 12, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: css('--s2') }, 'VN-Index'); }
+  if (ix != null) { svg.appendChild(sv('line', { x1: X(ix), x2: X(ix), y1: t0, y2: base, stroke: css('--s2'), 'stroke-width': 1.5, 'stroke-dasharray': '4 3' })); txt(svg, { x: X(ix), y: 12, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: css('--s2') }, 'VN-Index'); }
   pts.forEach(p => {
     const g = sv('g', { class: 'bar-hit' }), on = p.r.code === finPick, t = sv('title', {});
     t.textContent = p.r.code + ': ' + (finVal === 'pe' ? 'P/E ' + nf1.format(p.r.v.pe) + ', TB 1 năm ' + nf1.format(p.r.v.pe1) : 'P/B ' + nf2.format(p.r.v.pb) + ', TB 1 năm ' + nf2.format(p.r.v.pb1)) + ' (' + spct(p.d, 0) + ')';
