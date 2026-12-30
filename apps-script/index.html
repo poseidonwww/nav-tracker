@@ -483,6 +483,7 @@
     .fin-q th, .fin-q td { padding: 7px 2px; font-size: 12px; }
   }
   /* ---- tab Danh mục: một bảng, đổi nhóm cột, chi tiết mở bên phải (máy tính) hoặc trượt từ dưới lên (điện thoại) ---- */
+  #dmHead { margin-top: 10px; }
   #dmHead .seg { margin-left: auto; }
   #dmList { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   #dmList.all, #dmMain [data-m] { display: none; }
@@ -490,7 +491,7 @@
   #holdTable { width: 100%; }
   #holdTable .m-only { display: none; }
   #holdTable td > div > .pill { margin-right: 0; }
-  #dmPane { outline: none; position: sticky; top: calc(var(--top-h, 56px) + 62px); max-height: calc(100vh - var(--top-h, 56px) - 78px); overflow: auto; overscroll-behavior: contain; }
+  #dmPane { outline: none; scrollbar-width: thin; position: sticky; top: calc(var(--top-h, 56px) + 62px); max-height: calc(100vh - var(--top-h, 56px) - 78px); overflow: auto; overscroll-behavior: contain; }
   .dp-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
   .dp-h .c { font-size: 20px; font-weight: 750; } .dp-h .s { color: var(--muted); font-size: 13px; }
   .dp-h .p { margin-left: auto; font-weight: 650; font-size: 16px; }
@@ -516,11 +517,12 @@
     #dmHead .seg { display: flex; flex-wrap: nowrap; margin: 0; width: 100%; } #dmHead .seg button { flex: 1 1 auto; padding: 8px 4px; white-space: nowrap; }
     #dmMain > .cband { padding-top: 7px; padding-bottom: 7px; }
     #holdTable .d-only { display: none; } #holdTable .m-only { display: block; }
-    #holdTable th, #holdTable td { padding: 6px 3px; } #holdTable th { font-size: 12px; }
+    #holdTable th, #holdTable td { padding: 6px 2px; } #holdTable th { font-size: 11.5px; } #holdTable .ar { margin-left: 1px; }
+    #holdTable .daychip, #holdTable .wbar { font-size: 12px; padding: 2px 4px; } #holdTable .pcost { display: none; } /* giá vốn đã có trong tấm chi tiết */
     #holdTable .code { font-size: 14px; } #holdTable .td-sub { font-size: 10.5px; }
-    #holdTable .pill { font-size: 11.5px; padding: 1px 5px; white-space: nowrap; }
+    #holdTable .pill { font-size: 11px; padding: 1px 4px; white-space: nowrap; }
     #holdTable .wbar, #holdTable .pbar { min-width: 0; }
-    #holdTable td:first-child .td-sub { max-width: 58px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #holdTable td:first-child .td-sub { max-width: 46px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #dmList.g #holdTable td:first-child .td-sub, #dmList.v #holdTable td:first-child .td-sub { display: none; }
     #dmList.g #holdTable .pill { font-size: 11px; padding: 1px 4px; } #dmList.g #holdTable th { font-size: 11.5px; } #dmList.g #holdTable .ar { margin-left: 1px; }
   }
@@ -1159,7 +1161,7 @@ function dayColor(v, max, min, atCeil) {
 function priceCell(x) {
   const c = el('td');
   c.appendChild(el('div', {}, x.price == null ? '—' : nf0.format(x.price)));
-  if (DATA.full && x.cost != null) c.appendChild(el('div', { class: 'td-sub' }, 'vốn ' + nf0.format(x.cost)));
+  if (DATA.full && x.cost != null) c.appendChild(el('div', { class: 'td-sub pcost' }, 'vốn ' + nf0.format(x.cost)));
   const tp = x.totPct ?? x.unrlPct, P = x.price;
   const C = P && tp != null && tp > -1 ? P / (1 + tp) : null, G = x.target > 0 ? x.target : null;
   if (!P || (!C && !G)) return c;
