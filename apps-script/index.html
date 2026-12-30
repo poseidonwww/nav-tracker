@@ -474,23 +474,52 @@
   .fin-row:focus-visible { outline: 2px solid var(--tc); outline-offset: -2px; }
   .fin-g { margin-top: 2px; }
   .fin-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 8px; font-size: 14px; }
-  #finDetail { scroll-margin-top: calc(var(--top-h, 56px) + 8px); }
-  #finDetail .mh { margin-top: 16px; font-weight: 650; }
   .fin-sum { margin: 6px 0 10px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
   .fin-q { width: 100%; margin-top: 8px; }
   .fin-q th, .fin-q td { text-align: right; white-space: nowrap; }
   .fin-q th:first-child, .fin-q td:first-child { text-align: left; }
   @media (max-width: 640px) {
-    #finTable.compact.rtable tr { grid-template-columns: 42px repeat(4, minmax(0, 1fr)); gap: 4px 6px; padding: 8px 4px; border-radius: 8px; }
-    #finTable.compact.rtable.m-v tr { grid-template-columns: 42px repeat(3, minmax(0, 1fr)); }
-    #finTable .fin-row.on { background: color-mix(in srgb, var(--tc) 12%, transparent); }
-    #finTable .fin-row.on > td { background: none; }
-    #finTable td:first-child .td-sub { display: none; }
-    #finTable.m-g td:nth-child(4) { display: none !important; } /* doanh thu: đã có trong bảng từng quý */
-    #finTable .pill { font-size: 10.5px; padding: 1px 4px; white-space: nowrap; }
-    #finTable .code { font-size: 13px; white-space: nowrap; }
     .fin-q .pill { font-size: 10.5px; padding: 1px 4px; }
     .fin-q th, .fin-q td { padding: 7px 2px; font-size: 12px; }
+  }
+  /* ---- tab Danh mục: một bảng, đổi nhóm cột, chi tiết mở bên phải (máy tính) hoặc trượt từ dưới lên (điện thoại) ---- */
+  #dmHead .seg { margin-left: auto; }
+  #dmList { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  #dmList.all, #dmMain [data-m] { display: none; }
+  #dmList.h [data-m="h"], #dmList.g [data-m="g"], #dmList.v [data-m="v"] { display: inline; }
+  #holdTable { width: 100%; }
+  #holdTable .m-only { display: none; }
+  #holdTable td > div > .pill { margin-right: 0; }
+  #dmPane { outline: none; position: sticky; top: calc(var(--top-h, 56px) + 62px); max-height: calc(100vh - var(--top-h, 56px) - 78px); overflow: auto; overscroll-behavior: contain; }
+  .dp-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .dp-h .c { font-size: 20px; font-weight: 750; } .dp-h .s { color: var(--muted); font-size: 13px; }
+  .dp-h .p { margin-left: auto; font-weight: 650; font-size: 16px; }
+  .dp-x { display: none; width: 34px; height: 34px; border: 0; border-radius: 10px; background: var(--btn); color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; }
+  .dp-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; font-size: 13px; }
+  .dp-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--grid); }
+  .dp-kv .k { color: var(--ink-2); white-space: nowrap; } .dp-kv .x { font-weight: 650; text-align: right; }
+  #dmPane .mh { margin: 14px 0 0; font-weight: 650; font-size: 14px; }
+  #dmPane details { margin-top: 8px; } #dmPane summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--tc-ink); padding: 6px 0; }
+  @media (max-width: 999px) {
+    #dmList { grid-template-columns: minmax(0, 1fr); }
+    #dmList.all { display: block; } #dmList.all #dmMain { display: none; }
+    #dmPane { display: none; }
+    #dmPane.open { display: block; position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 60; max-width: 640px; margin: 0 auto; max-height: 86vh; max-height: 86dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); animation: dpUp .2s ease-out; }
+    #dmPane.open .dp-h { position: sticky; top: -18px; margin: -18px -20px 8px; padding: 14px 20px 10px; background: var(--surface); z-index: 1; }
+    .dp-x { display: block; }
+    #dmBack.on { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5); }
+  }
+  @keyframes dpUp { from { transform: translateY(40px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #dmPane.open { animation: none; } }
+  @media (max-width: 640px) {
+    #dmHead h2, #dmHead .hint { display: none; }
+    #dmHead .seg { display: flex; flex-wrap: nowrap; margin: 0; width: 100%; } #dmHead .seg button { flex: 1 1 auto; padding: 8px 4px; white-space: nowrap; }
+    #dmMain > .cband { padding-top: 7px; padding-bottom: 7px; }
+    #holdTable .d-only { display: none; } #holdTable .m-only { display: block; }
+    #holdTable th, #holdTable td { padding: 6px 3px; } #holdTable th { font-size: 12px; }
+    #holdTable .code { font-size: 14px; } #holdTable .td-sub { font-size: 10.5px; }
+    #holdTable .pill { font-size: 11.5px; padding: 1px 5px; white-space: nowrap; }
+    #holdTable .wbar, #holdTable .pbar { min-width: 0; }
   }
 </style>
 </head>
@@ -546,26 +575,30 @@
 
   <!-- Tab 2. Danh mục -->
   <section id="danh-muc" class="tab">
-    <div class="sec-h"><h2>Danh mục hiện tại</h2><span class="hint" id="holdNote"></span></div>
-    <div class="card">
-      <h3>Cổ phiếu đang nắm giữ</h3>
-      <p class="note">Bấm tiêu đề cột để sắp xếp. Giá vốn đã trừ cổ tức tiền mặt (rê chuột vào ô giá để xem giá vốn trước cổ tức). <b>% NAV</b> = giá trị mã / NAV (tổng vượt 100% khi dùng margin). Thanh dưới giá:<i class="pkey" style="background:var(--ink-2)"></i>giá vốn<i class="pkey" style="background:#8b5cf6"></i>giá mục tiêu, chấm = giá hiện tại. Hôm nay: xanh lá = tăng mạnh nhất, vàng = đứng giá, đỏ = giảm mạnh nhất, <span style="color:#8b5cf6;font-weight:650">tím = trần</span>.</p>
-      <div class="scroll"><table class="rtable hov compact" id="holdTable"></table></div>
+    <div class="sec-h sticky-seg" id="dmHead"><h2>Danh mục hiện tại</h2><span class="hint" id="holdNote"></span>
+      <div class="seg" id="dmSeg" role="group" aria-label="Nhóm thông tin"></div>
     </div>
-    <div class="card mt" id="finCard" style="display:none">
-      <h3>Kết quả kinh doanh và định giá</h3>
-      <p class="note" id="finNote">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. Phần trăm = so với cùng kỳ năm trước. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = lợi nhuận sau thuế công ty đặt ra cho cả năm so với năm trước; doanh nghiệp thường đặt thấp để dễ vượt. <b>Ước năm</b> = các quý đã báo cáo cộng các quý còn lại giả định bằng cùng kỳ năm trước; đây là phép tính, không phải dự báo của chuyên gia. <b>P/E</b>, <b>P/B</b>: giá so với lợi nhuận 4 quý và giá trị sổ sách, "TB" là trung bình 1 năm qua của chính mã đó. <b>ROE</b> = lợi nhuận 4 quý trên vốn chủ bình quân. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn), làm tăng trưởng và ROE đẹp hơn, P/E thấp hơn thực chất. <b>Dải chấm</b>: mỗi chấm là một mã, chấm to = tỷ trọng lớn, vị trí = P/E (hoặc P/B) hiện tại lệch bao nhiêu so với trung bình 1 năm của chính nó. Các ô trên cùng gộp cả danh mục theo tỷ trọng đang giữ. Bấm vào một mã để xem từng quý.</p>
+    <div id="dmList">
+      <div class="card" id="dmMain">
+        <h3>Cổ phiếu đang nắm giữ</h3>
+        <p class="note">Bấm tiêu đề cột để sắp xếp, bấm vào một mã để xem chi tiết. <span data-m="h">Giá vốn đã trừ cổ tức tiền mặt (rê chuột vào ô giá để xem giá vốn trước cổ tức). <b>% NAV</b> = giá trị mã / NAV (tổng vượt 100% khi dùng margin). Thanh dưới giá:<i class="pkey" style="background:var(--ink-2)"></i>giá vốn<i class="pkey" style="background:#8b5cf6"></i>giá mục tiêu, chấm = giá hiện tại. Hôm nay: xanh lá = tăng mạnh nhất, vàng = đứng giá, đỏ = giảm mạnh nhất, <span style="color:#8b5cf6;font-weight:650">tím = trần</span>.</span><span data-m="g">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. Phần trăm = so với cùng kỳ năm trước. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = đã đạt bao nhiêu phần trăm lợi nhuận sau thuế công ty đặt ra cho cả năm; doanh nghiệp thường đặt thấp để dễ vượt. <b>Ước năm</b> = các quý đã báo cáo cộng các quý còn lại giả định bằng cùng kỳ năm trước; đây là phép tính, không phải dự báo của chuyên gia.</span><span data-m="v"><b>P/E</b>, <b>P/B</b>: giá so với lợi nhuận 4 quý và giá trị sổ sách, "TB" là trung bình 1 năm qua của chính mã đó. <b>ROE</b> = lợi nhuận 4 quý trên vốn chủ bình quân. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn), làm ROE đẹp hơn, P/E thấp hơn thực chất. Nguồn VNDirect.</span></p>
+        <div class="scroll"><table class="hov compact" id="holdTable"></table></div>
+      </div>
+      <div class="card" id="dmPane" tabindex="-1"></div>
+    </div>
+    <div id="dmBack"></div>
+    <div id="dmAll">
+    <div class="card" id="finCard" style="display:none">
+      <h3>Kinh doanh và định giá</h3>
+      <p class="note">Gộp cả danh mục theo tỷ trọng đang giữ, như thể là một công ty. Nguồn VNDirect. <b>Dải chấm</b>: mỗi chấm là một mã, chấm to = tỷ trọng lớn, vị trí = P/E (hoặc P/B) hiện tại lệch bao nhiêu so với trung bình 1 năm của chính nó. Bấm vào một chấm để xem chi tiết mã đó.</p>
       <div class="iv-sum" id="finSum"></div>
       <div class="fin-h"><b>Giá so với trung bình 1 năm qua</b><div class="seg" id="finValSeg" role="group" aria-label="Chỉ số định giá"></div></div>
       <div class="chart" id="finStrip"></div>
-      <div id="finDetail"></div>
-      <div class="fin-h"><b>Tất cả các mã</b><div class="seg" id="finSeg" role="group" aria-label="Nhóm chỉ số"></div></div>
-      <div class="scroll"><table class="rtable hov compact" id="finTable"></table></div>
     </div>
     <div class="grid two mt">
       <div class="card" id="allocCard">
         <div class="card-h"><h3>Phân bổ</h3><div class="seg" id="allocSeg" role="group" aria-label="Phân bổ theo"></div></div>
-        <p class="note">Tỉ trọng trong phần cổ phiếu (bảng trên tính trên NAV). Rê chuột hoặc chạm để xem chi tiết.</p>
+        <p class="note">Tỉ trọng trong phần cổ phiếu (bảng Nắm giữ tính trên NAV). Rê chuột hoặc chạm để xem chi tiết.</p>
         <div id="allocSector" class="donut-wrap"><div id="sectorDonut"></div><div class="dlegend" id="sectorLegend"></div></div>
         <div id="allocCode" class="donut-wrap"><div id="codeDonut"></div><div class="dlegend" id="codeLegend"></div></div>
         <table class="kv" id="concTable" style="margin-top:12px"></table>
@@ -576,6 +609,7 @@
         <div class="iv-sum" id="ivSum"></div>
         <div class="chart" id="ivChart"></div>
       </div>
+    </div>
     </div>
   </section>
 
@@ -1088,7 +1122,7 @@ function sortableTable(t, cols, rows, state, rerender) {
   t.replaceChildren();
   const h = el('tr', { class: 'hd' });
   cols.forEach((c, i) => {
-    const th = el('th', c.key ? { class: 'sort' + (state.i === i ? ' on' : '') } : {}, c.h);
+    const th = el('th', { class: (c.key ? 'sort' + (state.i === i ? ' on' : '') : '') + (c.cls ? ' ' + c.cls : '') }, c.h);
     if (c.key) {
       th.appendChild(el('span', { class: 'ar' }, state.i === i ? (state.dir > 0 ? '▲' : '▼') : ''));
       th.addEventListener('click', () => { if (state.i === i) state.dir = -state.dir; else { state.i = i; state.dir = -1; } rerender(); });
@@ -1102,7 +1136,7 @@ function sortableTable(t, cols, rows, state, rerender) {
     if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * state.dir;
   }) : rows;
-  sorted.forEach(r => { const tr = el('tr'); tr._r = r; cols.forEach(col => { const td = col.cell(r); td.setAttribute('data-label', col.h); tr.appendChild(td); }); t.appendChild(tr); });
+  sorted.forEach(r => { const tr = el('tr'); tr._r = r; cols.forEach(col => { const td = col.cell(r); td.setAttribute('data-label', col.h); if (col.cls) td.classList.add(col.cls); tr.appendChild(td); }); t.appendChild(tr); });
 }
 const td = (text, cls) => el('td', cls ? { class: cls } : {}, text);
 const tdSub = (main, subText, cls) => { const c = el('td', cls ? { class: cls } : {}); const w = el('div'); w.appendChild(typeof main === 'string' ? document.createTextNode(main) : main); if (subText) w.appendChild(el('div', { class: 'td-sub' }, subText)); c.appendChild(w); return c; };
@@ -1138,32 +1172,96 @@ function priceCell(x) {
   return c;
 }
 
-const holdSort = { i: 1, dir: -1 };
+/* Tab Danh mục: mỗi mã chỉ có một dòng. dmMode: h = nắm giữ, g = tăng trưởng, v = định giá, all = toàn cảnh */
+let dmMode = 'h', finPick = null, finVal = 'pe', dmHist = false;
+const dmSort = { h: { i: 1, dir: -1 }, g: { i: 2, dir: -1 }, v: { i: 1, dir: 1 } };
+const dmWide = () => innerWidth >= 1000;
+const dayChip = x => {
+  if (x.day == null) return document.createTextNode('—');
+  const H = DATA.holdings, isC = h => h.ceil && h.price && h.price >= h.ceil, nc = H.filter(h => !isC(h));
+  const bg = dayColor(x.day, Math.max(0, ...nc.map(h => h.day || 0)), Math.min(0, ...nc.map(h => h.day || 0)), isC(x));
+  return el('span', { class: 'daychip', style: 'background:' + bg + ';color:' + (lum(bg) > 0.45 ? '#1f2937' : '#fff'), title: isC(x) ? 'Giá trần ' + nf0.format(x.ceil) : '' }, spct(x.day));
+};
+function setDm(mode) { dmMode = mode; renderHoldings(); renderFin(); renderSectors(); renderIntrinsic(); }
 function renderHoldings() {
-  const H = DATA.holdings, full = DATA.full;
+  const F = DATA.fin || {}, full = DATA.full, box = document.getElementById('dmList');
+  const H = DATA.holdings.map(h => Object.assign({}, h, { s: F[h.code] && F[h.code].q.length ? finStats(h.code) : null }));
+  const hasFin = H.some(h => h.s); if (!hasFin && (dmMode === 'g' || dmMode === 'v')) dmMode = 'h';
   document.getElementById('holdNote').textContent = H.length + ' mã · giá lúc ' + (DATA.priceTime || '—');
+  const seg = document.getElementById('dmSeg'); seg.replaceChildren();
+  [['h', 'Nắm giữ'], ['g', 'Tăng trưởng'], ['v', 'Định giá'], ['all', 'Toàn cảnh']].forEach(([k, t]) => {
+    if (!hasFin && (k === 'g' || k === 'v')) return;
+    const b = el('button', { type: 'button', 'aria-pressed': String(k === dmMode) }, t); b.addEventListener('click', () => setDm(k)); seg.appendChild(b); });
+  box.className = dmMode; document.getElementById('dmAll').style.display = dmMode === 'all' ? '' : 'none';
+  if (!H.length) return;
+  if (dmWide() && !H.some(h => h.code === finPick)) finPick = H.slice().sort((a, b) => (b.weight || 0) - (a.weight || 0))[0].code;
   const maxW = Math.max(...H.map(x => x.weight || 0), 0.01);
-  const cols = [
-    { h: 'Mã', key: x => x.code, cell: x => codeCell(x.code, x.sector) },
-    { h: '% NAV', key: x => x.weight, cell: x => { const c = el('td'); c.appendChild(el('span', { class: 'wbar', style: '--w:' + Math.round(100 * (x.weight || 0) / maxW) + '%' }, pct(x.weight, 1))); return c; } }
-  ];
-  if (full) {
-    cols.push({ h: 'Giá trị', key: x => x.value, cell: x => tdSub(vnd(x.value), qtyFmt(x.qty) + ' cp') });
+  let cols = [{ h: 'Mã', key: x => x.code, cell: x => codeCell(x.code, dmMode === 'h' ? x.sector : x.s ? 'đến ' + qLbl(x.s.k0) : '') }];
+  if (dmMode === 'g') {
+    // % tăng so với cùng kỳ ở trên, số tuyệt đối (tỷ đồng) nhỏ ở dưới
+    const g = (h, a, b, cls) => ({ h, cls, key: x => x.s ? growth(x.s[a], x.s[b]) : null, cell: x => x.s ? tdSub(growthNode(x.s[a], x.s[b]), fmtTy(x.s[a])) : td('—') });
+    cols.push(g('LN quý', 'lq', 'lqP'), g('LN 4 quý', 't', 'tP'), g('DT 4 quý', 'r', 'rP', 'd-only'),
+      { h: 'Kế hoạch', key: x => x.s && x.s.plan && x.s.ytd != null ? x.s.ytd / x.s.plan : null, cell: x => { const o = x.s; if (!o || o.plan == null) return td('—');
+        const c = tdSub(o.ytd != null ? pct(o.ytd / o.plan, 0) : '—', fmtTy(o.plan)); c.title = 'Kế hoạch LN sau thuế ' + o.y + ': ' + fmtTy(o.plan) + ' tỷ, sau ' + o.nQ + ' quý đạt ' + (o.ytd != null ? pct(o.ytd / o.plan, 0) : '—'); return c; } },
+      g('Ước năm', 'est', 'prevY'));
+  } else if (dmMode === 'v') {
+    const r = (h, k, f) => ({ h, key: x => x.s ? x.s.v[k] : null, cell: x => { const v = x.s ? x.s.v : {}; return tdSub(v[k] == null ? '—' : v[k] < 0 ? 'lỗ' : f.format(v[k]), v[k + '1'] > 0 ? 'TB ' + f.format(v[k + '1']) : ''); } });
+    cols.push(r('P/E', 'pe', nf1), r('P/B', 'pb', nf2), { h: 'ROE', key: x => x.s ? x.s.v.roe : null, cell: x => td(x.s ? pct(x.s.v.roe, 1) : '—') });
+  } else {
+    cols.push({ h: '% NAV', key: x => x.weight, cell: x => { const c = el('td'); c.appendChild(el('span', { class: 'wbar', style: '--w:' + Math.round(100 * (x.weight || 0) / maxW) + '%' }, pct(x.weight, 1))); if (full) c.appendChild(el('div', { class: 'td-sub m-only' }, vnd(x.value))); return c; } });
+    if (full) cols.push({ h: 'Giá trị', cls: 'd-only', key: x => x.value, cell: x => tdSub(vnd(x.value), qtyFmt(x.qty) + ' cp') });
+    cols.push({ h: full ? 'Giá · vốn' : 'Giá', key: x => x.price, cell: x => priceCell(x) });
+    cols.push({ h: 'Hôm nay', key: x => x.day, cell: x => { const c = el('td'); c.appendChild(dayChip(x)); return c; } });
+    cols.push({ h: 'Lãi/lỗ', key: x => x.totPct ?? x.unrlPct, cell: x => { const tp = x.totPct ?? x.unrlPct; return tdSub(pill(tp, spct(tp, 1)), full && x.tot != null ? vnd(x.tot, true) + ' đ' : ''); } });
+    cols.push({ h: 'Đến mục tiêu', cls: 'd-only', key: x => x.upside, cell: x => tdSub(x.upside == null ? '—' : spct(x.upside, 1), x.target ? 'MT ' + nf0.format(x.target) : '') });
   }
-  cols.push({ h: full ? 'Giá · vốn' : 'Giá', key: x => x.price, cell: x => priceCell(x) });
-  const notCeil = H.filter(x => !(x.ceil && x.price && x.price >= x.ceil));
-  const dayMax = Math.max(0, ...notCeil.map(x => x.day || 0)), dayMin = Math.min(0, ...notCeil.map(x => x.day || 0));
-  cols.push({ h: 'Hôm nay', key: x => x.day, cell: x => { const c = el('td'); if (x.day == null) { c.textContent = '—'; return c; }
-    const atCeil = x.ceil && x.price && x.price >= x.ceil;
-    const bg = dayColor(x.day, dayMax, dayMin, atCeil);
-    c.appendChild(el('span', { class: 'daychip', style: 'background:' + bg + ';color:' + (lum(bg) > 0.45 ? '#1f2937' : '#fff'), title: atCeil ? 'Giá trần ' + nf0.format(x.ceil) : '' }, spct(x.day))); return c; } });
-  cols.push({ h: 'Lãi/lỗ', key: x => x.totPct ?? x.unrlPct, cell: x => { const tp = x.totPct ?? x.unrlPct; return tdSub(pill(tp, spct(tp, 1)), full && x.tot != null ? vnd(x.tot, true) + ' đ' : ''); } });
-  cols.push({ h: 'Đến mục tiêu', key: x => x.upside, cell: x => tdSub(x.upside == null ? '—' : spct(x.upside, 1), x.target ? 'MT ' + nf0.format(x.target) : '') });
-  sortableTable(document.getElementById('holdTable'), cols, H, holdSort, renderHoldings);
+  const T = document.getElementById('holdTable');
+  sortableTable(T, cols, H, dmSort[dmMode] || dmSort.h, renderHoldings);
+  T.querySelectorAll('tr').forEach(tr => { if (!tr._r) return; tr.classList.add('fin-row'); tr.tabIndex = 0; tr.dataset.c = tr._r.code;
+    const go = () => openPane(tr._r.code); tr.addEventListener('click', go);
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
+  renderPane();
 }
+function renderPane() {
+  const P = document.getElementById('dmPane'), h = DATA.holdings.find(x => x.code === finPick), full = DATA.full;
+  document.querySelectorAll('#holdTable tr').forEach(tr => tr.classList.toggle('on', !!finPick && tr.dataset.c === finPick));
+  P.replaceChildren(); if (!h) return;
+  const hd = el('div', { class: 'dp-h' }); hd.appendChild(el('span', { class: 'c' }, h.code)); hd.appendChild(el('span', { class: 's' }, h.sector || ''));
+  hd.appendChild(el('span', { class: 'p' }, h.price == null ? '—' : nf0.format(h.price))); hd.appendChild(dayChip(h));
+  const x = el('button', { class: 'dp-x', type: 'button', 'aria-label': 'Đóng chi tiết' }, '×'); x.addEventListener('click', () => closePane()); hd.appendChild(x); P.appendChild(hd);
+  const kv = rows => { const g = el('div', { class: 'dp-kv' }); rows.forEach(([k, v, c]) => { const d = el('div'); d.appendChild(el('span', { class: 'k' }, k)); d.appendChild(el('span', { class: 'x ' + (c || '') }, v)); g.appendChild(d); }); P.appendChild(g); };
+  const tp = h.totPct ?? h.unrlPct, R = [['% NAV', pct(h.weight, 1)], ['Lãi/lỗ', spct(tp, 1), dirClass(tp)], ['Mục tiêu', h.target ? nf0.format(h.target) : '—'], ['Đến mục tiêu', h.upside == null ? '—' : spct(h.upside, 1)]];
+  if (full) R.push(['Giá trị', vnd(h.value)], ['Số lượng', qtyFmt(h.qty) + ' cp'], ['Giá vốn', h.cost != null ? nf0.format(h.cost) : '—'], ['Lãi/lỗ (đ)', h.tot != null ? vnd(h.tot, true) : '—', dirClass(h.tot)]);
+  kv(R);
+  const f = (DATA.fin || {})[h.code];
+  if (!f || !f.q.length) { P.appendChild(el('p', { class: 'fin-sum' }, 'Chưa có số liệu kinh doanh; tự cập nhật sau lần chạy cuối ngày.')); return; }
+  const o = finStats(h.code), v = o.v, tb = (k, F) => v[k] == null ? '—' : (v[k] < 0 ? 'lỗ' : F.format(v[k])) + (v[k + '1'] > 0 ? ' (TB ' + F.format(v[k + '1']) + ')' : ''), gr = (a, b) => [spct(growth(a, b), 0), dirClass(growth(a, b))];
+  P.appendChild(el('div', { class: 'mh' }, 'Định giá và tăng trưởng'));
+  kv([['P/E', tb('pe', nf1)], ['P/B', tb('pb', nf2)], ['ROE', pct(v.roe, 1)], ['DT 4 quý', ...gr(o.r, o.rP)], ['LN quý', ...gr(o.lq, o.lqP)], ['LN 4 quý', ...gr(o.t, o.tP)]]);
+  finDetail(o, P);
+}
+/* Màn hẹp: chi tiết là tấm trượt từ dưới lên; nút Back của điện thoại đóng tấm này thay vì thoát trang */
+function openPane(code) {
+  finPick = code;
+  if (dmWide()) { if (dmMode === 'all') setDm('v'); else renderPane(); return; }
+  const P = document.getElementById('dmPane'); P.classList.add('open'); document.getElementById('dmBack').classList.add('on'); document.body.style.overflow = 'hidden';
+  P.setAttribute('role', 'dialog'); P.setAttribute('aria-modal', 'true'); P.setAttribute('aria-label', 'Chi tiết ' + code);
+  renderPane(); P.scrollTop = 0; P.focus({ preventScroll: true });
+  if (!dmHist) { try { history.pushState({ pane: 1 }, ''); dmHist = true; } catch (e) {} }
+}
+function closePane(fromBack) {
+  const P = document.getElementById('dmPane'); if (!P.classList.contains('open')) return;
+  P.classList.remove('open'); document.getElementById('dmBack').classList.remove('on'); document.body.style.overflow = '';
+  ['role', 'aria-modal', 'aria-label'].forEach(a => P.removeAttribute(a));
+  const tr = document.querySelector('#holdTable tr[data-c="' + finPick + '"]'); if (tr) tr.focus({ preventScroll: true });
+  if (dmHist) { dmHist = false; if (!fromBack) history.back(); }
+}
+document.getElementById('dmBack').addEventListener('click', () => closePane());
+addEventListener('popstate', () => closePane(true));
+addEventListener('keydown', e => { if (e.key === 'Escape') closePane(); });
+addEventListener('resize', () => { if (dmWide()) closePane(); });
+
 /* Kết quả kinh doanh từng quý. DATA.fin[mã] = { q: [[ngày cuối quý, doanh thu, LNST, LNST mẹ]] mới nhất trước, plan: [[năm, KH doanh thu, KH LNST]] } (tỷ đồng) */
-const finSort = { g: { i: 2, dir: -1 }, v: { i: 1, dir: 1 } };
-let finPick = null, finMode = 'g', finVal = 'pe';
 const qLbl = d => 'Q' + Math.ceil(+d.slice(5, 7) / 3) + '/' + d.slice(2, 4);
 const fmtTy = v => v == null ? '—' : (Math.abs(v) >= 100 ? nf0 : nf1).format(v).replace('-', '−');
 const growth = (a, b) => a == null || b == null || b <= 0 ? null : a / b - 1;
@@ -1190,34 +1288,10 @@ function renderFin() {
   const rows = DATA.holdings.filter(h => F[h.code] && F[h.code].q.length).map(h => Object.assign(finStats(h.code), { w: h.weight || 0 }));
   card.style.display = rows.length ? '' : 'none';
   if (!rows.length) return;
-  if (!rows.some(r => r.code === finPick)) finPick = rows.slice().sort((a, b) => b.w - a.w)[0].code;
-  const cell = (v, p, sub) => { const c = tdSub(fmtTy(v), sub); c.firstChild.insertBefore(el('div', { class: 'fin-g' }), c.firstChild.childNodes[1] || null).appendChild(growthNode(v, p)); return c; };
-  const colCode = { h: 'Mã', key: x => x.code, cell: x => codeCell(x.code, 'đến ' + qLbl(x.k0)) };
-  const cols = finMode === 'g' ? [colCode,
-    { h: 'LN quý', key: x => growth(x.lq, x.lqP), cell: x => cell(x.lq, x.lqP) },
-    { h: 'LN 4 quý', key: x => growth(x.t, x.tP), cell: x => cell(x.t, x.tP) },
-    { h: 'DT 4 quý', key: x => growth(x.r, x.rP), cell: x => cell(x.r, x.rP) },
-    { h: 'Kế hoạch', key: x => growth(x.plan, x.prevY), cell: x => { if (x.plan == null) return td('—');
-      const c = cell(x.plan, x.prevY); c.title = 'Kế hoạch LN sau thuế ' + x.y; if (x.ytd != null) c.firstChild.appendChild(el('div', { class: 'td-sub' }, 'đạt ' + pct(x.ytd / x.plan, 0))); return c; } },
-    { h: 'Ước năm', key: x => growth(x.est, x.prevY), cell: x => { const c = cell(x.est, x.prevY); c.title = x.nQ < 4 ? 'Các quý ' + x.y + ' đã báo cáo + các quý còn lại bằng cùng kỳ ' + (x.y - 1) : 'Cả năm ' + x.y; return c; } }
-  ] : [colCode,
-    { h: 'P/E', key: x => x.v.pe, cell: x => tdSub(x.v.pe == null ? '—' : x.v.pe < 0 ? 'lỗ' : nf1.format(x.v.pe), x.v.pe1 > 0 ? 'TB ' + nf1.format(x.v.pe1) : '') },
-    { h: 'P/B', key: x => x.v.pb, cell: x => tdSub(x.v.pb == null ? '—' : nf2.format(x.v.pb), x.v.pb1 > 0 ? 'TB ' + nf2.format(x.v.pb1) : '') },
-    { h: 'ROE', key: x => x.v.roe, cell: x => td(pct(x.v.roe, 1)) }
-  ];
   finSummary(rows);
-  const mkSeg = (id, opts, cur, set) => { const g = document.getElementById(id); g.replaceChildren(); opts.forEach(o => { const b = el('button', { type: 'button', 'aria-pressed': String(o[0] === cur) }, o[1]); b.addEventListener('click', () => { set(o[0]); renderFin(); }); g.appendChild(b); }); };
-  mkSeg('finValSeg', [['pe', 'P/E'], ['pb', 'P/B']], finVal, k => finVal = k);
-  mkSeg('finSeg', [['g', 'Tăng trưởng'], ['v', 'Định giá']], finMode, k => finMode = k);
+  const g = document.getElementById('finValSeg'); g.replaceChildren();
+  [['pe', 'P/E'], ['pb', 'P/B']].forEach(([k, t]) => { const b = el('button', { type: 'button', 'aria-pressed': String(k === finVal) }, t); b.addEventListener('click', () => { finVal = k; renderFin(); }); g.appendChild(b); });
   finStrip(rows);
-  const T = document.getElementById('finTable');
-  T.classList.toggle('m-g', finMode === 'g'); T.classList.toggle('m-v', finMode === 'v');
-  sortableTable(T, cols, rows, finSort[finMode], renderFin);
-  T.querySelectorAll('tr').forEach(tr => { if (!tr._r) return; tr.classList.add('fin-row'); if (tr._r.code === finPick) tr.classList.add('on');
-    tr.tabIndex = 0; const go = () => { finPick = tr._r.code; renderFin();
-      const D = document.getElementById('finDetail'); if (D.getBoundingClientRect().top < 60) D.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
-  finDetail(rows.find(r => r.code === finPick));
 }
 /* Gộp cả danh mục như một công ty: lợi nhuận/vốn sổ sách được hưởng = tỷ trọng ÷ P/E (P/B) */
 function finSummary(rows) {
@@ -1254,19 +1328,18 @@ function finStrip(rows) {
   txt(svg, { x: 2, y: 12, 'font-size': 11, fill: css('--muted') }, '← thấp hơn'); txt(svg, { x: W - 2, y: 12, 'text-anchor': 'end', 'font-size': 11, fill: css('--muted') }, 'cao hơn →');
   if (ix != null) { svg.appendChild(sv('line', { x1: X(ix), x2: X(ix), y1: t0, y2: base, stroke: css('--s2'), 'stroke-width': 1.5, 'stroke-dasharray': '4 3' })); txt(svg, { x: X(ix), y: 12, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: css('--s2') }, 'VN-Index'); }
   pts.forEach(p => {
-    const g = sv('g', { class: 'bar-hit' }), on = p.r.code === finPick, t = sv('title', {});
+    const g = sv('g', { class: 'bar-hit' }), on = false, t = sv('title', {});
     t.textContent = p.r.code + ': ' + (finVal === 'pe' ? 'P/E ' + nf1.format(p.r.v.pe) + ', TB 1 năm ' + nf1.format(p.r.v.pe1) : 'P/B ' + nf2.format(p.r.v.pb) + ', TB 1 năm ' + nf2.format(p.r.v.pb1)) + ' (' + spct(p.d, 0) + ')';
     g.appendChild(t);
     g.appendChild(sv('circle', { cx: p.x, cy: cy + p.y, r: p.R, fill: css('--s1'), 'fill-opacity': on ? 1 : 0.28, stroke: css('--s1'), 'stroke-width': 1.5 }));
     txt(g, { x: p.x, y: cy + p.y + 4, 'text-anchor': 'middle', 'font-size': 11 * (k < 1 ? 0.9 : 1), 'font-weight': 700, fill: on ? '#fff' : css('--ink') }, p.r.code);
-    g.addEventListener('click', () => { finPick = p.r.code; renderFin(); });
+    g.addEventListener('click', () => openPane(p.r.code));
     svg.appendChild(g);
   });
   host.appendChild(svg);
 }
-function finDetail(x) {
-  const D = document.getElementById('finDetail'); D.replaceChildren();
-  D.appendChild(el('div', { class: 'mh' }, x.code + ' · lợi nhuận từng quý (tỷ đồng)'));
+function finDetail(x, D) {
+  D.appendChild(el('div', { class: 'mh' }, 'Lợi nhuận từng quý (tỷ đồng)'));
   const bits = [];
   if (x.plan != null && x.ytd != null) bits.push('Kế hoạch ' + x.y + ': ' + fmtTy(x.plan) + ' tỷ' + (growth(x.plan, x.prevY) != null ? ' (' + spct(growth(x.plan, x.prevY), 0) + ' so với ' + (x.y - 1) + ')' : '') + ', sau ' + x.nQ + ' quý đạt ' + pct(x.ytd / x.plan, 0) + '.');
   if (x.est != null && x.nQ < 4 && growth(x.est, x.prevY) != null) bits.push('Nếu phần còn lại của năm chỉ bằng cùng kỳ, LN sau thuế ' + x.y + ' khoảng ' + fmtTy(x.est) + ' tỷ (' + spct(growth(x.est, x.prevY), 0) + ').');
@@ -1292,7 +1365,7 @@ function finDetail(x) {
   chart.appendChild(svg);
   const T = el('table', { class: 'fin-q' }), h = el('tr'); ['Quý', 'Doanh thu', 'Cùng kỳ', 'Lợi nhuận', 'Cùng kỳ'].forEach(t => h.appendChild(el('th', {}, t))); T.appendChild(h);
   Q.forEach(r => { const tr = el('tr'); tr.appendChild(td(qLbl(r[0]))); [1, 3].forEach(k => { tr.appendChild(td(fmtTy(r[k]))); const c = el('td'); c.appendChild(growthNode(r[k], yo(r, k))); tr.appendChild(c); }); T.appendChild(tr); });
-  const sc = el('div', { class: 'scroll' }); sc.appendChild(T); D.appendChild(sc);
+  const sc = el('details'); sc.appendChild(el('summary', {}, 'Bảng 8 quý')); sc.appendChild(T); D.appendChild(sc);
 }
 let allocMode = 'sector';
 function renderSectors() {
@@ -2084,15 +2157,15 @@ const SVGI = {
 const svgIcon = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (SVGI[k] || SVGI.grid) + '</svg>';
 // Đo chiều cao thanh trên cùng để thanh chọn kỳ ghim đúng ngay dưới nó; đổ bóng khi đang ghim
 (function () {
-  const top = document.querySelector('.top'), ss = document.querySelector('.sticky-seg');
-  if (!top || !ss) return;
+  const top = document.querySelector('.top'), SS = [...document.querySelectorAll('.sticky-seg')];
+  if (!top || !SS.length) return;
   const setH = () => document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px');
   setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(top); else addEventListener('resize', setH);
-  const chk = () => ss.classList.toggle('stuck', ss.offsetParent !== null && ss.getBoundingClientRect().top <= top.offsetHeight + 1 && scrollY > 0);
+  const chk = () => SS.forEach(ss => ss.classList.toggle('stuck', ss.offsetParent !== null && ss.getBoundingClientRect().top <= top.offsetHeight + 1 && scrollY > 0));
   addEventListener('scroll', chk, { passive: true }); addEventListener('resize', chk);
 })();
 const TAB_ICON = { 'tong-quan': 'grid', 'danh-muc': 'brief', 'co-tuc': 'coin', 'hieu-suat': 'trend', 'lich-su': 'clock', 'cap-nhat': 'edit' };
-const CARD_ICON = [[/kết quả kinh doanh/i, 'bars'], [/lãi kép mwr/i, 'trend'], [/nhập sao kê/i, 'upload'], [/dư nợ margin/i, 'warn'], [/chờ về/i, 'clock'], [/đến từ đâu/i, 'pie'], [/điểm nhanh/i, 'zap'], [/cơ cấu/i, 'layers'], [/đang nắm giữ/i, 'table'], [/phân bổ/i, 'pie'], [/nội tại/i, 'target'],
+const CARD_ICON = [[/kinh doanh và định giá/i, 'bars'], [/lãi kép mwr/i, 'trend'], [/nhập sao kê/i, 'upload'], [/dư nợ margin/i, 'warn'], [/chờ về/i, 'clock'], [/đến từ đâu/i, 'pie'], [/điểm nhanh/i, 'zap'], [/cơ cấu/i, 'layers'], [/đang nắm giữ/i, 'table'], [/phân bổ/i, 'pie'], [/nội tại/i, 'target'],
   [/thu nhập cổ tức/i, 'coin'], [/đã nhận/i, 'bars'], [/dự kiến/i, 'cal'], [/lịch cổ tức/i, 'cal'], [/vốn đã nạp|nav/i, 'line'], [/lãi\/lỗ tích/i, 'line'],
   [/twr|lợi nhuận đầu tư/i, 'trend'], [/sụt giảm/i, 'down'], [/từng tháng/i, 'heat'], [/theo kỳ/i, 'cal'], [/margin/i, 'warn'], [/rủi ro/i, 'warn'],
   [/hiệu suất từng mã/i, 'table'], [/kiểm tra/i, 'check']];
