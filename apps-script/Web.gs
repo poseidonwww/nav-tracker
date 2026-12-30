@@ -310,10 +310,11 @@ function layDuLieuWeb(showMoney, owner) {
     if (kq && kq.getLastRow() > 1) {
       const held = {}, fin = {};
       out.holdings.forEach(h => held[h.code] = true);
-      kq.getRange(2, 1, kq.getLastRow() - 1, 11).getValues().forEach(r => {
-        const c = String(r[0]).trim(), p = String(r[7]).trim();
+      kq.getRange(2, 1, kq.getLastRow() - 1, 18).getValues().forEach(r => {
+        const c = String(r[0]).trim(), p = String(r[7]).trim(), v = String(r[12]).trim();
         if (held[c] && r[1] instanceof Date) (fin[c] = fin[c] || { q: [], plan: [] }).q.push([iso(r[1]), num(r[2]), num(r[3]), num(r[4])]);
         if (held[p]) (fin[p] = fin[p] || { q: [], plan: [] }).plan.push([Number(r[8]), num(r[9]), num(r[10])]);
+        if (held[v]) (fin[v] = fin[v] || { q: [], plan: [] }).val = { pe: num(r[13]), pe1: num(r[14]), pb: num(r[15]), pb1: num(r[16]), roe: num(r[17]) };
       });
       Object.keys(fin).forEach(c => fin[c].q.sort((a, b) => a[0] < b[0] ? 1 : -1));
       out.fin = fin;

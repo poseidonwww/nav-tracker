@@ -546,8 +546,8 @@
       <div class="scroll"><table class="rtable hov compact" id="holdTable"></table></div>
     </div>
     <div class="card mt" id="finCard" style="display:none">
-      <h3>Kết quả kinh doanh từng quý</h3>
-      <p class="note" id="finNote">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. Phần trăm = so với cùng kỳ năm trước. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = lợi nhuận sau thuế công ty đặt ra cho cả năm so với năm trước; doanh nghiệp thường đặt thấp để dễ vượt. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn). Bấm vào một mã để xem từng quý.</p>
+      <h3>Kết quả kinh doanh và định giá</h3>
+      <p class="note" id="finNote">Số hợp nhất từ báo cáo tài chính quý của doanh nghiệp (nguồn VNDirect), đơn vị tỷ đồng. <b>LN</b> = lợi nhuận sau thuế của cổ đông công ty mẹ. Phần trăm = so với cùng kỳ năm trước. <b>4 quý</b> = cộng 4 quý gần nhất, bớt nhiễu mùa vụ. <b>Kế hoạch</b> = lợi nhuận sau thuế công ty đặt ra cho cả năm so với năm trước; doanh nghiệp thường đặt thấp để dễ vượt. <b>Ước cả năm</b> = các quý đã báo cáo cộng các quý còn lại giả định bằng cùng kỳ năm trước; đây là phép tính, không phải dự báo của chuyên gia. <b>P/E</b>, <b>P/B</b>: giá so với lợi nhuận 4 quý và giá trị sổ sách, "TB" là trung bình 1 năm qua của chính mã đó. <b>ROE</b> = lợi nhuận 4 quý trên vốn chủ bình quân. Lợi nhuận có thể gồm khoản bất thường (bán tài sản, thoái vốn), làm tăng trưởng và ROE đẹp hơn, P/E thấp hơn thực chất. Bấm vào một mã để xem từng quý.</p>
       <div class="scroll"><table class="rtable hov compact" id="finTable"></table></div>
       <div id="finDetail"></div>
     </div>
@@ -1163,7 +1163,7 @@ function finStats(code) {
   const at = (k, col) => M[k] ? M[k][col] : null;
   const total = (k, col) => { let s = 0; for (let i = 0; i < 4; i++) { const v = at(back(k, i), col); if (v == null) return null; s += v; } return s; };
   const k0 = f.q[0][0].slice(0, 7), y = +k0.slice(0, 4), nQ = +k0.slice(5, 7) / 3;
-  const o = { code, k0, f, at, back, lq: at(k0, 3), lqP: at(back(k0, 4), 3), t: total(k0, 3), tP: total(back(k0, 4), 3), r: total(k0, 1), rP: total(back(k0, 4), 1), y, nQ };
+  const o = { code, k0, f, at, back, lq: at(k0, 3), lqP: at(back(k0, 4), 3), t: total(k0, 3), tP: total(back(k0, 4), 3), r: total(k0, 1), rP: total(back(k0, 4), 1), y, nQ, v: f.val || {} };
   // kế hoạch năm của năm đang báo cáo: so trên cùng thước đo LNST (gồm cổ đông thiểu số)
   const pl = f.plan.find(p => p[0] === y);
   o.prevY = total((y - 1) + '-12', 2);
@@ -1187,7 +1187,11 @@ function renderFin() {
     { h: 'LN 4 quý', key: x => growth(x.t, x.tP), cell: x => cell(x.t, x.tP) },
     { h: 'DT 4 quý', key: x => growth(x.r, x.rP), cell: x => cell(x.r, x.rP) },
     { h: 'Kế hoạch', key: x => growth(x.plan, x.prevY), cell: x => { if (x.plan == null) return td('—');
-      const c = cell(x.plan, x.prevY); c.title = 'Kế hoạch LN sau thuế ' + x.y; if (x.ytd != null) c.firstChild.appendChild(el('div', { class: 'td-sub' }, 'đạt ' + pct(x.ytd / x.plan, 0))); return c; } }
+      const c = cell(x.plan, x.prevY); c.title = 'Kế hoạch LN sau thuế ' + x.y; if (x.ytd != null) c.firstChild.appendChild(el('div', { class: 'td-sub' }, 'đạt ' + pct(x.ytd / x.plan, 0))); return c; } },
+    { h: 'Ước cả năm', key: x => growth(x.est, x.prevY), cell: x => { const c = cell(x.est, x.prevY); c.title = x.nQ < 4 ? 'Các quý ' + x.y + ' đã báo cáo + các quý còn lại bằng cùng kỳ ' + (x.y - 1) : 'Cả năm ' + x.y; return c; } },
+    { h: 'P/E', key: x => x.v.pe, cell: x => tdSub(x.v.pe == null ? '—' : x.v.pe < 0 ? 'lỗ' : nf1.format(x.v.pe), x.v.pe1 > 0 ? 'TB ' + nf1.format(x.v.pe1) : '') },
+    { h: 'P/B', key: x => x.v.pb, cell: x => tdSub(x.v.pb == null ? '—' : nf2.format(x.v.pb), x.v.pb1 > 0 ? 'TB ' + nf2.format(x.v.pb1) : '') },
+    { h: 'ROE', key: x => x.v.roe, cell: x => td(pct(x.v.roe, 1)) }
   ];
   const T = document.getElementById('finTable');
   sortableTable(T, cols, rows, finSort, renderFin);
